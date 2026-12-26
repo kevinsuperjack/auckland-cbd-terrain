@@ -1,0 +1,102 @@
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type='range']):not([type='checkbox']) {
+    min-height: 44px;
+  }
+}
+
+/* Plain text links and names keep their line height on touch screens; the row around them is the target */
+@media (pointer: coarse) {
+  button.card-name {
+    min-height: 0;
+  }
+}
+
+button:focus-visible,
+[role='button']:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  .app-shell {
+    display: block !important;
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .compare-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .compare-modal-sheet {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  .compare-modal-sheet table {
+    font-size: 11px !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .compare-modal-sheet th,
+  .compare-modal-sheet td {
+    page-break-inside: avoid;
+  }
+}
+
+.chip-row {
+  scrollbar-width: none;
+}
+.chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* During a walk only the start and end stay on the map */
+.walking .map-pin:not([data-selected='true']) {
+  display: none;
+}

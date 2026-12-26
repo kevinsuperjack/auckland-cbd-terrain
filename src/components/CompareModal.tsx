@@ -1,0 +1,381 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Download,
+  FileSpreadsheet,
+  Printer,
+  X,
+} from 'lucide-react';
+import type {
+  Apartment,
+  ApartmentEffortSummary,
+  Destination,
+  EffortGrade,
+} from '../types';
+
+interface CompareModalProps {
+  open: boolean;
+  apartments: Apartment[];
+  effortByApartmentId: Record<string, ApartmentEffortSummary>;
+  campusPeakByApartmentId: Record<string, number>;
+  destinations: Destination[];
+  selectedApartmentId: string;
+  publicMode: boolean;
+  onClose: () => void;
+  onSelectApartment: (apartmentId: string) => void;
+  onExportCsv: () => void;
+  onExportJson: () => void;
+}
+
+type CompareColumn =
+  | 'name'
+  | 'effort'
+  | 'immediate150m'
+  | 'walkCampus'
+  | 'returnClimb'
+  | 'peakGrade'
+  | 'steep6'
+  | 'supermarket'
+  | 'weeklyRent'
+  | 'guardrail'
+  | 'monthlyPhp';
+
+const GRADE_BADGE_CLASSES: Record<EffortGrade, string> = {
+  A: 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/50',
+  B: 'bg-teal-500/20 text-teal-300 ring-1 ring-teal-400/50',
+  C: 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50',
+  D: 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-400/50',
+  F: 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/50',
+};
+
+const COLUMNS: { id: CompareColumn; label: string; isPrivate?: boolean }[] = [
+  { id: 'name', label: 'Apartment' },
+  { id: 'effort', label: 'Effort Score' },
+  { id: 'immediate150m', label: 'Immediate 150m' },
+  { id: 'walkCampus', label: 'Walk 350 Queen' },
+  { id: 'returnClimb', label: 'Return Climb' },
+  { id: 'peakGrade', label: 'Peak Grade' },
+  { id: 'steep6', label: 'Steep >6%' },
+  { id: 'supermarket', label: 'Nearest Supermarket' },
+  { id: 'weeklyRent', label: 'Weekly NZD' },
+  { id: 'guardrail', label: 'Guardrail', isPrivate: true },
+  { id: 'monthlyPhp', label: 'Monthly PHP', isPrivate: true },
+];
+
+export const CompareModal: React.FC<CompareModalProps> = ({
+  open,
+  apartments,
+  effortByApartmentId,
+  campusPeakByApartmentId,
+  destinations,
+  selectedApartmentId,
+  publicMode,
+  onClose,
+  onSelectApartment,
+  onExportCsv,
+  onExportJson,
+}) => {
+  const [sortCol, setSortCol] = useState<CompareColumn>('effort');
+  const [sortAsc, setSortAsc] = useState(false);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (publicMode && (sortCol === 'guardrail' || sortCol === 'monthlyPhp')) {
+      setSortCol('effort');
+      setSortAsc(false);
+    }
+  }, [publicMode, sortCol]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key !== 'Tab' || !sheetRef.current) return;
+      // Keep Tab inside the dialog
+      const items = sheetRef.current.querySelectorAll<HTMLElement>('button');
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === sheetRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    const opener = document.activeElement as HTMLElement | null;
+    sheetRef.current?.focus();
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      opener?.focus();
+    };
+  }, [open]);
+
+  const destinationMap = useMemo(() => {
+    const map: Record<string, Destination> = {};
+    for (const d of destinations) {
+      map[d.id] = d;
+    }
+    return map;
+  }, [destinations]);
+
+  const sortedApartments = useMemo(() => {
+    const dir = sortAsc ? 1 : -1;
+    const value = (a: Apartment): string | number | undefined => {
+      const eff = effortByApartmentId[a.id];
+      switch (sortCol) {
+        case 'name':
+          return a.name;
+        case 'effort':
+          return eff?.score;
+        case 'immediate150m':
+          return eff?.immediate150mMaxPct;
+        case 'walkCampus':
+          return eff?.walkToCampusDistanceM;
+        case 'returnClimb':
+          return eff?.returnHomeAscentM;
+        case 'peakGrade':
+          return campusPeakByApartmentId[a.id];
+        case 'steep6':
+          return eff?.steepDistanceOver6PctM;
+        case 'supermarket':
+          return eff?.nearestSupermarketDistanceM;
+        case 'weeklyRent':
+          return a.weeklyRentNzd || undefined;
+        case 'guardrail':
+          return a.guardrailStatus;
+        case 'monthlyPhp':
+          return a.monthlyRentPhp || undefined;
+      }
+    };
+    return [...apartments].sort((a, b) => {
+      const va = value(a);
+      const vb = value(b);
+      // Unknown values stay at the bottom in both directions
+      if (va === undefined || vb === undefined) return Number(va === undefined) - Number(vb === undefined);
+      return dir * (typeof va === 'string' ? va.localeCompare(String(vb)) : va - Number(vb));
+    });
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, sortCol, sortAsc]);
+
+  if (!open) {
+    return null;
+  }
+
+  const handleSort = (col: CompareColumn, defaultAsc = true) => {
+    if (sortCol === col) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortCol(col);
+      setSortAsc(defaultAsc);
+    }
+  };
+
+  const renderSortIcon = (col: CompareColumn) => {
+    if (sortCol !== col) return null;
+    return sortAsc ? (
+      <ArrowUp className="inline h-3 w-3 text-sky-400" />
+    ) : (
+      <ArrowDown className="inline h-3 w-3 text-sky-400" />
+    );
+  };
+
+  return (
+    <div
+      className="compare-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Apartment Terrain & Effort Comparison"
+      onClick={onClose}
+    >
+      <div
+        ref={sheetRef}
+        tabIndex={-1}
+        className="compare-modal-sheet outline-none flex max-h-[90vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+          <div>
+            <h2 className="text-base font-bold text-white">
+              Apartment Terrain &amp; Commute Comparison ({apartments.length})
+            </h2>
+            <p className="text-xs text-slate-400">
+              Click any column header to sort, or an apartment to focus that apartment in 3D.
+            </p>
+          </div>
+
+          <div className="no-print flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onExportCsv}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
+              Export CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={onExportJson}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+            >
+              <Download className="h-3.5 w-3.5 text-sky-400" />
+              Export JSON
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+            >
+              <Printer className="h-3.5 w-3.5 text-amber-300" />
+              Print
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close comparison modal"
+              className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="flex-1 overflow-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-950/95 text-xs uppercase tracking-wider text-slate-400">
+              <tr>
+                {COLUMNS.filter((c) => !publicMode || !c.isPrivate).map((c) => (
+                  <th
+                    key={c.id}
+                    scope="col"
+                    aria-sort={sortCol === c.id ? (sortAsc ? 'ascending' : 'descending') : undefined}
+                    className="border-b border-slate-800 px-1 py-1"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSort(c.id, c.id !== 'effort' && c.id !== 'guardrail')}
+                      className="px-2 py-2 text-left font-bold uppercase tracking-wider hover:text-white"
+                    >
+                      {c.label} {renderSortIcon(c.id)}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/80">
+              {sortedApartments.map((apt) => {
+                const effort = effortByApartmentId[apt.id];
+                const peakGrade = campusPeakByApartmentId[apt.id];
+                const nearestSuper = effort?.nearestSupermarketId
+                  ? destinationMap[effort.nearestSupermarketId]
+                  : undefined;
+                const isSelected = apt.id === selectedApartmentId;
+                const walkMin = effort
+                  ? Math.max(1, Math.round(effort.walkToCampusDurationSec / 60))
+                  : 0;
+
+                return (
+                  <tr
+                    key={apt.id}
+                    onClick={() => {
+                      onSelectApartment(apt.id);
+                      onClose();
+                    }}
+                    className={`cursor-pointer transition hover:bg-slate-800/70 ${
+                      isSelected ? 'bg-sky-950/40' : ''
+                    }`}
+                  >
+                    <td className="px-4 py-3">
+                      <button type="button" className="text-left font-semibold text-white hover:underline">
+                        {apt.name}
+                      </button>
+                      <div className="text-xs text-slate-400">
+                        {apt.address} · {apt.layout}
+                      </div>
+                    </td>
+
+                    <td className="px-3 py-3">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-xs font-bold ${effort ? GRADE_BADGE_CLASSES[effort.grade] : 'bg-slate-800 text-slate-300'}`}
+                      >
+                        {effort ? `${effort.grade} · ${effort.score}` : '—'}
+                      </span>
+                    </td>
+
+                    <td className="px-3 py-3 font-mono text-slate-200">
+                      {effort ? `${effort.immediate150mMaxPct.toFixed(1)}%` : '—'}
+                      {effort && (
+                        <span className="ml-1 text-xs text-slate-400">
+                          (p90 {effort.immediate150mP90Pct.toFixed(1)}%)
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-3 py-3 font-mono text-slate-200">
+                      {effort ? `${Math.round(effort.walkToCampusDistanceM)}m (${walkMin} min)` : '—'}
+                    </td>
+
+                    <td className="px-3 py-3 font-mono text-amber-300">
+                      {effort ? `+${Math.round(effort.returnHomeAscentM)}m` : '—'}
+                    </td>
+
+                    <td className="px-3 py-3 font-mono font-semibold text-white">
+                      {peakGrade === undefined ? '—' : `${peakGrade.toFixed(1)}%`}
+                    </td>
+
+                    <td className="px-3 py-3 font-mono text-orange-300">
+                      {effort ? `${Math.round(effort.steepDistanceOver6PctM)}m` : '—'}
+                    </td>
+
+                    <td className="px-3 py-3 text-slate-200">
+                      <div>{nearestSuper?.shortName ?? '—'}</div>
+                      <div className="font-mono text-xs text-slate-400">
+                        {effort ? `${Math.round(effort.nearestSupermarketDistanceM)}m` : ''}
+                      </div>
+                    </td>
+
+                    <td className="px-3 py-3 font-mono font-semibold text-white">
+                      {apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}/wk` : 'N/A'}
+                    </td>
+
+                    {!publicMode && (
+                      <>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-xs font-bold ${
+                              apt.guardrailStatus === 'PASS'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : apt.guardrailStatus === 'OVER_CAP'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {apt.guardrailStatus === 'OVER_CAP' ? 'OVER CAP' : apt.guardrailStatus}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 font-mono text-slate-300">
+                          {apt.monthlyRentPhp > 0
+                            ? `₱${apt.monthlyRentPhp.toLocaleString()}`
+                            : '—'}
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
