@@ -170,6 +170,8 @@ interface TerrainMap3DProps {
   places: PlaceResult[];
   /** Changes when a new kind of place is chosen, so the map moves only then */
   placesKey: string;
+  /** A new array moves the map to show both ends of a route */
+  showPoints: [number, number][] | null;
   selectedPlace: PlaceResult | null;
   onSelectPlace: (id: string) => void;
   showVolcanoes: boolean;
@@ -314,6 +316,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   panels,
   places,
   placesKey,
+  showPoints,
   selectedPlace,
   onSelectPlace,
   showVolcanoes,
@@ -1348,6 +1351,11 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
       destMarkersRef.current.set(dest.id, marker);
     }
   }, [destinations, customDestination, resolvedDestinationId, onSelectDestination]);
+
+  // Placed after the effect that flies to a newly selected apartment, so this view wins
+  useEffect(() => {
+    if (showPoints && styleReady) fitTo(showPoints, 16.5);
+  }, [showPoints, styleReady]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo({

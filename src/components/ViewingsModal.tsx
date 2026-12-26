@@ -1,0 +1,192 @@
+import React, { useRef, useState } from 'react';
+import { Download, Upload, X } from 'lucide-react';
+import { areaRentFor } from '../lib/areaRent';
+import type { ChildcareNear } from '../lib/childcare';
+import { getPhoto, isPhoto, putPhoto } from '../lib/photoStore';
+import { walkMinutes } from '../lib/places';
+import {
+  CHECKS, cleanViewings, compareViewings, countRatings, isStarted, mergeViewings, RATINGS, STATUSES, viewingTime, type Viewing,
+} from '../lib/viewings';
+import type { Apartment, ApartmentEffortSummary } from '../types';
+import { useDialog } from './useDialog';
+import { Photo, RATING_STYLE, type ViewingsState } from './ViewingChecklist';
+
+const HEAD = 'sticky left-0 z-10 w-28 min-w-28 border-r border-slate-800 bg-slate-950 px-3 py-2 text-left align-top font-semibold text-slate-300 md:w-44 md:min-w-44';
+const CELL = 'min-w-40 px-3 py-2 align-top';
+const TOOL = 'flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-medium hover:bg-slate-700 disabled:opacity-60';
+
+export const ViewingsModal: React.FC<{
+  open: boolean;
+  apartments: Apartment[];
+  effortByApartmentId: Record<string, ApartmentEffortSummary>;
+  childcareByApartmentId: Record<string, ChildcareNear[]>;
+  state: ViewingsState;
+  onClose: () => void;
+  onSelectApartment: (id: string) => void;
+  onDownload: (filename: string, content: string, type: string) => void;
+}> = ({ open, apartments, effortByApartmentId, childcareByApartmentId, state, onClose, onSelectApartment, onDownload }) => {
+  const sheet = useRef<HTMLDivElement | null>(null);
+  const file = useRef<HTMLInputElement | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  useDialog(open, sheet, onClose);
+  if (!open) return null;
+
+  const columns = apartments
+    .map((apt) => ({ apt, v: state.viewings[apt.id] }))
+    .filter((c): c is { apt: Apartment; v: Viewing } => isStarted(c.v))
+    .sort((a, b) => compareViewings(a.v, b.v));
+
+  const saveBackup = async () => {
+    setBusy(true);
+    const photos: Record<string, string> = {};
+    let missing = 0;
+    for (const id of Object.values(state.viewings).flatMap((v) => v.photoIds)) {
+      const photo = await getPhoto(id).catch(() => undefined);
+      if (photo) photos[id] = photo;
+      else missing++;
+    }
+    onDownload(
+      `apartment-viewings-${new Date().toLocaleDateString('en-CA')}.json`,
+      JSON.stringify({ kind: 'terrain-viewings', version: 1, viewings: state.viewings, photos }),
+      'application/json',
+    );
+    setMessage(missing > 0 ? `Backup saved, but ${missing} photo(s) could not be read.` : 'Backup saved to your downloads. It holds your private notes and photos.');
+    setBusy(false);
+  };
+
+  const loadBackup = async (f: File) => {
+    setBusy(true);
+    try {
+      const data = JSON.parse(await f.text());
+      if (data?.kind !== 'terrain-viewings') throw new Error('not a backup');
+      const incoming = cleanViewings(data.viewings);
+      let lost = 0;
+      for (const id of Object.values(incoming).flatMap((v) => v.photoIds)) {
+        const photo = data.photos && Object.hasOwn(data.photos, id) ? data.photos[id] : undefined;
+        if (isPhoto(photo)) await putPhoto(id, photo).catch(() => lost++);
+        else lost++;
+      }
+      state.replaceAll(mergeViewings(state.latest.current, incoming));
+      setMessage(
+        `Loaded ${Object.keys(incoming).length} checklist(s). Where both devices had one, the newer was kept.${lost > 0 ? ` ${lost} photo(s) could not be loaded.` : ''}`,
+      );
+    } catch {
+      setMessage('That file is not a viewings backup, so nothing was changed.');
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Viewings side by side" className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2 md:p-4" onClick={onClose}>
+      <div ref={sheet} tabIndex={-1} onClick={(e) => e.stopPropagation()} className="flex max-h-[92dvh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl outline-none">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-3">
+          <h2 className="mr-auto text-base font-bold">Viewings side by side ({columns.length})</h2>
+          <button type="button" disabled={busy || Object.keys(state.viewings).length === 0} onClick={saveBackup} className={TOOL}>
+            <Download className="h-4 w-4" aria-hidden />
+            Save backup
+          </button>
+          <button type="button" disabled={busy} onClick={() => file.current?.click()} className={TOOL}>
+            <Upload className="h-4 w-4" aria-hidden />
+            Load backup
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void loadBackup(f);
+            }}
+          />
+          <button type="button" onClick={onClose} aria-label="Close viewings" className={TOOL}>
+            <X className="h-4 w-4" />
+          </button>
+          {message && <p role="status" className="w-full text-xs text-sky-200">{message}</p>}
+        </div>
+
+        {columns.length === 0 ? (
+          <p className="p-6 text-sm text-slate-300">
+            Nothing here yet. Open an apartment card, then Viewing checklist, and set a status or rate something. It will appear here next to the others.
+          </p>
+        ) : (
+          <div className="flex-1 overflow-auto">
+            <table className="border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800">
+                  <th scope="col" className={HEAD}>Apartment</th>
+                  {columns.map(({ apt, v }) => (
+                    <th key={apt.id} scope="col" className={`${CELL} ${v.status === 'out' ? 'opacity-60' : ''}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectApartment(apt.id);
+                          onClose();
+                        }}
+                        className="text-left text-sm font-bold text-white hover:underline"
+                      >
+                        {apt.name}
+                      </button>
+                      <div className="font-normal text-slate-300">{STATUSES.find((s) => s.id === v.status)?.label}</div>
+                      {viewingTime(v.viewingAt) && <div className="font-normal text-sky-200">{viewingTime(v.viewingAt)}</div>}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                <Row label="Result" columns={columns} cell={({ v }) => {
+                  const n = countRatings(v);
+                  return n.answered ? `${n.good} good, ${n.ok} OK, ${n.bad} bad` : 'Not rated';
+                }} />
+                <Row label="Weekly rent" columns={columns} cell={({ apt }) => {
+                  const rent = areaRentFor(apt);
+                  return (
+                    <>
+                      <span className="font-semibold text-white">{apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}` : 'Not known'}</span>
+                      {rent && <span className="block text-slate-400">Area median ${rent.median}</span>}
+                    </>
+                  );
+                }} />
+                <Row label="Walk grade" columns={columns} cell={({ apt }) => {
+                  const e = effortByApartmentId[apt.id];
+                  return e ? `${e.grade}, ${Math.max(1, Math.round(e.walkToCampusDurationSec / 60))} min to 350 Queen St` : 'Not known';
+                }} />
+                <Row label="Nearest childcare" columns={columns} cell={({ apt }) => {
+                  const c = childcareByApartmentId[apt.id]?.[0];
+                  return c ? `${walkMinutes(c.walkM)} min, ${c.name}` : 'Not known';
+                }} />
+                {CHECKS.map((check) => (
+                  <Row key={check.id} label={check.label} columns={columns} cell={({ v }) => {
+                    const r = RATINGS.find((x) => x.id === v.ratings[check.id]);
+                    return r ? <span className={`rounded px-2 py-0.5 font-bold ${RATING_STYLE[r.id]}`}>{r.label}</span> : <span className="text-slate-400">Not checked</span>;
+                  }} />
+                ))}
+                <Row label="Healthy Homes statement" columns={columns} cell={({ v }) => (v.healthyHomes ? 'Seen' : <span className="text-slate-400">Not seen</span>)} />
+                <Row label="Notes" columns={columns} cell={({ v }) => <span className="block max-w-64 whitespace-pre-wrap break-words">{v.notes}</span>} />
+                <Row label="Photos" columns={columns} cell={({ apt, v }) => (
+                  <span className="grid w-36 grid-cols-2 gap-1">
+                    {v.photoIds.map((id, i) => (
+                      <Photo key={id} id={id} label={`Photo ${i + 1} of ${apt.name}`} className="h-16 w-full rounded" />
+                    ))}
+                  </span>
+                )} />
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+type Column = { apt: Apartment; v: Viewing };
+const Row: React.FC<{ label: string; columns: Column[]; cell: (c: Column) => React.ReactNode }> = ({ label, columns, cell }) => (
+  <tr>
+    <th scope="row" className={HEAD}>{label}</th>
+    {columns.map((c) => (
+      <td key={c.apt.id} className={CELL}>{cell(c)}</td>
+    ))}
+  </tr>
+);

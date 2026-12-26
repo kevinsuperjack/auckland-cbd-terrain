@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bike, Footprints, Mountain, Search, X } from 'lucide-react';
+import { childcareAsPlace, loadChildcare } from '../lib/childcare';
 import type { StreetNetwork } from '../lib/network';
 import { snapAddress } from '../lib/network';
 import {
@@ -32,12 +33,14 @@ export function usePlaces(
     if (!active || places) return;
     const controller = new AbortController();
     setFailed(false);
-    fetch('./data/places.json', { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
+    const request = fetch('./data/places.json', { signal: controller.signal }).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    });
+    Promise.all([request, loadChildcare()])
+      .then(([data, childcare]) => {
+        if (!controller.signal.aborted) setPlaces([...parsePlaces(data), ...childcare.map(childcareAsPlace)]);
       })
-      .then((data) => setPlaces(parsePlaces(data)))
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
       });
@@ -47,7 +50,8 @@ export function usePlaces(
   const measured = useMemo<PlaceResult[]>(() => {
     if (!places) return [];
     const from = network && origin ? snapAddress(network, origin) : null;
-    return withWalkDistances(places, network, from);
+    // Some listed centres are outside the mapped streets, so "no step-free route" would be wrong for them
+    return withWalkDistances(places, network, from).filter((p) => p.category !== 'childcare' || p.walkM !== null);
   }, [places, network, origin]);
 
   const results = useMemo(() => (active ? filterPlaces(measured, filter) : []), [active, measured, filter]);

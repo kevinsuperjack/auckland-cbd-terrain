@@ -35,6 +35,7 @@ export const PlaceCard: React.FC<{
         ? 'No step-free route found on mapped streets.'
         : `${walkMinutes(place.walkM)} min step-free walk (${Math.round(place.walkM)} m) from ${fromName}`}
     </p>
+    {place.details && <p className="mt-1">{place.details}</p>}
     {place.phone && (
       <p className="mt-1">
         <a href={`tel:${place.phone.replace(/[^\d+]/g, '')}`} className="text-sky-300 hover:underline">

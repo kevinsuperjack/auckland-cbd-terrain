@@ -2,7 +2,7 @@ import { snapToNetwork, STROLLER_SPEED_MPS, walkDistancesFrom, walkDistanceTo, t
 
 export type PlaceCategory =
   | 'restaurant' | 'cafe' | 'bar' | 'grocery' | 'hotel' | 'sight'
-  | 'park' | 'playground' | 'health' | 'toilets' | 'transport';
+  | 'park' | 'playground' | 'health' | 'toilets' | 'transport' | 'childcare';
 
 export interface Place {
   id: string;
@@ -14,6 +14,8 @@ export interface Place {
   address: string;
   phone: string;
   website: string;
+  /** One extra line for the details card */
+  details?: string;
 }
 
 export interface PlaceResult extends Place {
@@ -34,6 +36,7 @@ export const PLACE_CATEGORIES: { id: PlaceCategory; label: string; color: string
   { id: 'grocery', label: 'Groceries', color: '#2563EB' },
   { id: 'hotel', label: 'Hotels', color: '#BE185D' },
   { id: 'sight', label: 'Museums & sights', color: '#7C3AED' },
+  { id: 'childcare', label: 'Childcare centres', color: '#C026D3' },
   { id: 'park', label: 'Parks', color: '#15803D' },
   { id: 'playground', label: 'Playgrounds', color: '#4D7C0F' },
   { id: 'health', label: 'Pharmacy & doctors', color: '#DC2626' },
@@ -76,7 +79,11 @@ export function filterPlaces(places: PlaceResult[], filter: PlaceFilter): PlaceR
 /** Snapping 1,300 places scans the whole network, so it runs once per network and is then reused. */
 const snapCache = new WeakMap<StreetNetwork, Map<string, Snap | null>>();
 
-export function withWalkDistances(places: Place[], net: StreetNetwork | null, from: Snap | null): PlaceResult[] {
+export function withWalkDistances<T extends { id: string; lng: number; lat: number }>(
+  places: T[],
+  net: StreetNetwork | null,
+  from: Snap | null,
+): (T & { walkM: number | null })[] {
   if (!net || !from) return places.map((p) => ({ ...p, walkM: null }));
   let snaps = snapCache.get(net);
   if (!snaps) snapCache.set(net, (snaps = new Map()));

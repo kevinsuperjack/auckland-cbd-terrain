@@ -6,6 +6,9 @@ import { exportComparisonCsv, exportComparisonJson, parseApartmentsCsv } from '.
 import { isInAuckland } from '../geocoding';
 import { mergeApartments } from '../importMerge';
 import { buildNetwork, findPath, snapAddress, snapToNetwork, walkDistancesFrom, walkDistanceTo } from '../network';
+import { areaRentFor, rentVerdict } from '../areaRent';
+import { childcareNear, parseChildcare } from '../childcare';
+import { cleanViewings, compareViewings, EMPTY_VIEWING, mergeViewings, type Viewing } from '../viewings';
 import { lanesNear, parseBikeLanes } from '../bikeLanes';
 import { filterPlaces, parsePlaces, walkMinutes, withWalkDistances } from '../places';
 import { loadSchools, localSchools, parseSchools, parseZones, schoolLevels, zonePosition } from '../schools';
@@ -169,5 +172,60 @@ describe('bike lanes', () => {
     expect(near).toEqual([...near].sort((a, b) => a - b));
     const [lng, lat] = lanes[0].lines[0][0];
     expect(lanesNear(lanes, { lng, lat })[0].distanceM).toBeLessThan(1);
+  });
+});
+
+describe('childcare', () => {
+  const centres = parseChildcare(read('childcare.json'));
+
+  it('lists centres by step-free walk, never shorter than the straight line', () => {
+    expect(centres.length).toBeGreaterThan(40);
+    for (const apt of all) {
+      const near = childcareNear(centres, net, apt);
+      expect(near.length).toBeGreaterThan(5);
+      expect(near.map((c) => c.walkM)).toEqual(near.map((c) => c.walkM).sort((a, b) => a - b));
+    }
+  });
+  it('has sane licence figures', () => {
+    for (const c of centres) {
+      expect(c.placesUnder2).toBeLessThanOrEqual(c.places);
+      expect(c.hours20).toBe(true); // the card says so for every centre
+    }
+  });
+});
+
+describe('area rent', () => {
+  it('finds an area for every apartment, inside central Auckland only', () => {
+    for (const apt of all) expect(areaRentFor(apt)?.bedrooms, apt.name).toBe(2);
+    expect(areaRentFor({ lng: 174.9, lat: -37, layout: '2 Bed' })).toBeNull();
+    expect(areaRentFor({ lng: volt.lng, lat: volt.lat, layout: 'Studio' })).toBeNull();
+  });
+  it('matches the published Hobson Ridge Central figures', () => {
+    const r = areaRentFor({ lng: 174.7605, lat: -36.8503, layout: '2 Bed, 1 Bath' })!;
+    expect(r).toMatchObject({ area: 'Hobson Ridge Central', median: 480, low: 450, high: 545, bonds: 48 });
+    expect([449, 450, 545, 546].map((w) => rentVerdict(w, r))).toEqual(['below', 'typical', 'typical', 'above']);
+  });
+});
+
+describe('viewings', () => {
+  const v = (patch: Partial<Viewing>): Viewing => ({ ...EMPTY_VIEWING, ...patch });
+
+  it('drops damaged data and keeps good fields', () => {
+    expect(cleanViewings('x')).toEqual({});
+    expect(cleanViewings({ a: { status: 'nope', ratings: { noise: 'good', damp: 7, zzz: 'bad' }, photoIds: ['p', 3], viewingAt: 'soon' }, b: null })).toEqual({
+      a: v({ ratings: { noise: 'good' }, photoIds: ['p'] }),
+    });
+  });
+  it('keeps the newer record and every photo when merging devices', () => {
+    const mine = { a: v({ notes: 'old', photoIds: ['1'], updatedAt: 1 }), b: v({ notes: 'mine', updatedAt: 9 }) };
+    const theirs = { a: v({ notes: 'new', photoIds: ['2'], updatedAt: 5 }), b: v({ notes: 'stale', updatedAt: 2 }), c: v({ status: 'viewed' }) };
+    const m = mergeViewings(mine, theirs);
+    expect(m.a).toMatchObject({ notes: 'new', photoIds: ['1', '2'] });
+    expect(m.b.notes).toBe('mine');
+    expect(m.c.status).toBe('viewed');
+  });
+  it('puts ruled-out apartments last and better ratings first', () => {
+    const list = [v({ status: 'out' }), v({ status: 'viewed' }), v({ status: 'viewed', ratings: { sun: 'good' } }), v({ status: 'shortlist' })];
+    expect([...list].sort(compareViewings)).toEqual([list[3], list[2], list[1], list[0]]);
   });
 });

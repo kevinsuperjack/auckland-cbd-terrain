@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  ClipboardCheck,
   GitCompare,
   Loader2,
   MapPin,
@@ -29,6 +30,11 @@ import type {
 import { geocodeBatchWithPacing, isInAuckland, searchAucklandCbdAddress } from '../lib/geocoding';
 import type { MergeResult } from '../lib/importMerge';
 import { LocalSchools, useSchools } from './LocalSchools';
+import { AreaRentLine } from './AreaRentLine';
+import { ChildcareList } from './ChildcareList';
+import { ViewingChecklist, type ViewingsState } from './ViewingChecklist';
+import type { ChildcareNear } from '../lib/childcare';
+import { isStarted } from '../lib/viewings';
 import { parseApartmentsCsv, parseApartmentsJson } from '../lib/csv';
 
 interface ApartmentSidebarProps {
@@ -47,6 +53,10 @@ interface ApartmentSidebarProps {
   onExportJson: () => void;
   sharedView: boolean;
   onHide: () => void;
+  childcare: { byApartment: Record<string, ChildcareNear[]>; failed: boolean; retry: () => void };
+  onChildcareRoute: (apartmentId: string, centre: ChildcareNear) => void;
+  viewings: ViewingsState;
+  onOpenViewings: () => void;
 }
 
 const GRADE_BADGE_CLASSES: Record<EffortGrade, string> = {
@@ -85,10 +95,14 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   onExportJson,
   sharedView,
   onHide,
+  childcare,
+  onChildcareRoute,
+  viewings,
+  onOpenViewings,
 }) => {
   const schools = useSchools();
   const [sortKey, setSortKey] = useState<SortKey>('effort');
-  const [filterPreset, setFilterPreset] = useState<FilterPreset>('all');
+  const [filterPreset, setFilterPreset] = useState<FilterPreset | 'shortlist'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GeocodingResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -103,7 +117,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
 
   // Reset private filters when entering publicMode
   useEffect(() => {
-    if (publicMode && (filterPreset === 'withinCap' || filterPreset === 'topPicks')) {
+    if (publicMode && filterPreset !== 'all' && filterPreset !== 'flatGentle') {
       setFilterPreset('all');
     }
   }, [publicMode, filterPreset]);
@@ -292,6 +306,10 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       if (filterPreset === 'flatGentle') {
         return effort !== undefined && (campusPeakByApartmentId[apt.id] ?? effort.returnHomePeakPct) <= 10;
       }
+      if (!publicMode && filterPreset === 'shortlist') {
+        const v = viewings.viewings[apt.id];
+        return isStarted(v) && v.status !== 'out';
+      }
       if (!publicMode && filterPreset === 'withinCap') {
         return apt.guardrailStatus === 'PASS';
       }
@@ -324,7 +342,9 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       }
       return 0;
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, filterPreset, publicMode, sortKey]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, filterPreset, publicMode, sortKey, viewings.viewings]);
+
+  const startedCount = apartments.filter((a) => isStarted(viewings.viewings[a.id])).length;
 
   return (
     <aside className="no-print flex h-full w-full shrink-0 flex-col overflow-y-auto md:w-[380px] md:overflow-hidden border-r border-slate-800 bg-slate-950 text-slate-100 lg:w-[410px]">
@@ -403,6 +423,17 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             <GitCompare className="h-3.5 w-3.5" />
             Compare All ({apartments.length})
           </button>
+
+          {!publicMode && (
+            <button
+              type="button"
+              onClick={onOpenViewings}
+              className="flex items-center gap-1 rounded-lg border border-amber-400/40 bg-slate-800/80 px-2 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-slate-700"
+            >
+              <ClipboardCheck className="h-3.5 w-3.5 text-amber-300" />
+              Viewings ({startedCount})
+            </button>
+          )}
 
           <input
             ref={fileInputRef}
@@ -597,6 +628,18 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
 
               <button
                 type="button"
+                onClick={() => setFilterPreset('shortlist')}
+                className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                  filterPreset === 'shortlist'
+                    ? 'bg-amber-300 text-slate-950 font-semibold'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                My viewings
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setFilterPreset('topPicks')}
                 className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
                   filterPreset === 'topPicks'
@@ -709,6 +752,8 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                   </div>
                 </div>
 
+                <AreaRentLine apartment={apt} />
+
                 {/* Private Mode Guardrail, PHP & Notes */}
                 {!publicMode && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
@@ -790,6 +835,15 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                   </div>
                 )}
 
+                {/* Dropped pins and address checks vanish on reload, so a checklist would be lost */}
+                {!publicMode && !apt.id.startsWith('custom-') && <ViewingChecklist apartment={apt} state={viewings} />}
+                <ChildcareList
+                  apartmentName={apt.name}
+                  centres={childcare.byApartment[apt.id]}
+                  failed={childcare.failed}
+                  onRetry={childcare.retry}
+                  onRoute={(c) => onChildcareRoute(apt.id, c)}
+                />
                 <LocalSchools apartment={apt} state={schools} />
 
                 {/* Footer Row */}

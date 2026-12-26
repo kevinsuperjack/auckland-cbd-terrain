@@ -14,11 +14,17 @@ import type {
   EffortGrade,
 } from '../types';
 
+import { areaRentFor } from '../lib/areaRent';
+import type { ChildcareNear } from '../lib/childcare';
+import { walkMinutes } from '../lib/places';
+import { useDialog } from './useDialog';
+
 interface CompareModalProps {
   open: boolean;
   apartments: Apartment[];
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
   campusPeakByApartmentId: Record<string, number>;
+  childcareByApartmentId: Record<string, ChildcareNear[]>;
   destinations: Destination[];
   selectedApartmentId: string;
   publicMode: boolean;
@@ -37,7 +43,9 @@ type CompareColumn =
   | 'peakGrade'
   | 'steep6'
   | 'supermarket'
+  | 'childcare'
   | 'weeklyRent'
+  | 'areaRent'
   | 'guardrail'
   | 'monthlyPhp';
 
@@ -58,7 +66,9 @@ const COLUMNS: { id: CompareColumn; label: string; isPrivate?: boolean }[] = [
   { id: 'peakGrade', label: 'Peak Grade' },
   { id: 'steep6', label: 'Steep >6%' },
   { id: 'supermarket', label: 'Nearest Supermarket' },
+  { id: 'childcare', label: 'Nearest Childcare' },
   { id: 'weeklyRent', label: 'Weekly NZD' },
+  { id: 'areaRent', label: 'Area Median' },
   { id: 'guardrail', label: 'Guardrail', isPrivate: true },
   { id: 'monthlyPhp', label: 'Monthly PHP', isPrivate: true },
 ];
@@ -68,6 +78,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   apartments,
   effortByApartmentId,
   campusPeakByApartmentId,
+  childcareByApartmentId,
   destinations,
   selectedApartmentId,
   publicMode,
@@ -79,8 +90,6 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   const [sortCol, setSortCol] = useState<CompareColumn>('effort');
   const [sortAsc, setSortAsc] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (publicMode && (sortCol === 'guardrail' || sortCol === 'monthlyPhp')) {
@@ -89,32 +98,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
     }
   }, [publicMode, sortCol]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
-      if (e.key !== 'Tab' || !sheetRef.current) return;
-      // Keep Tab inside the dialog
-      const items = sheetRef.current.querySelectorAll<HTMLElement>('button');
-      const first = items[0];
-      const last = items[items.length - 1];
-      const at = document.activeElement;
-      if (e.shiftKey && (at === first || at === sheetRef.current)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && at === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    const opener = document.activeElement as HTMLElement | null;
-    sheetRef.current?.focus();
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      opener?.focus();
-    };
-  }, [open]);
+  useDialog(open, sheetRef, onClose);
 
   const destinationMap = useMemo(() => {
     const map: Record<string, Destination> = {};
@@ -145,6 +129,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           return eff?.steepDistanceOver6PctM;
         case 'supermarket':
           return eff?.nearestSupermarketDistanceM;
+        case 'childcare':
+          return childcareByApartmentId[a.id]?.[0]?.walkM;
+        case 'areaRent':
+          return areaRentFor(a)?.median;
         case 'weeklyRent':
           return a.weeklyRentNzd || undefined;
         case 'guardrail':
@@ -160,7 +148,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
       if (va === undefined || vb === undefined) return Number(va === undefined) - Number(vb === undefined);
       return dir * (typeof va === 'string' ? va.localeCompare(String(vb)) : va - Number(vb));
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, sortCol, sortAsc]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, sortCol, sortAsc]);
 
   if (!open) {
     return null;
@@ -279,6 +267,8 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   ? destinationMap[effort.nearestSupermarketId]
                   : undefined;
                 const isSelected = apt.id === selectedApartmentId;
+                const childcare = childcareByApartmentId[apt.id]?.[0];
+                const areaRent = areaRentFor(apt);
                 const walkMin = effort
                   ? Math.max(1, Math.round(effort.walkToCampusDurationSec / 60))
                   : 0;
@@ -343,8 +333,17 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       </div>
                     </td>
 
+                    <td className="px-3 py-3 text-slate-200">
+                      <div>{childcare?.name ?? '—'}</div>
+                      <div className="text-xs text-slate-400">{childcare ? `${walkMinutes(childcare.walkM)} min` : ''}</div>
+                    </td>
+
                     <td className="px-3 py-3 font-mono font-semibold text-white">
                       {apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}/wk` : 'N/A'}
+                    </td>
+
+                    <td className="px-3 py-3 font-mono text-slate-200">
+                      {areaRent ? `$${areaRent.median}` : '—'}
                     </td>
 
                     {!publicMode && (

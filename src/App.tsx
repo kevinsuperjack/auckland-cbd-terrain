@@ -35,6 +35,10 @@ import { exportComparisonCsv, exportComparisonJson } from './lib/csv';
 import { TerrainMap3D, TOOL_BUTTON } from './components/TerrainMap3D';
 import { PlacesBar, PlacesResults, usePlaces } from './components/PlacesPanel';
 import { BikePanel } from './components/BikePanel';
+import { useChildcare } from './components/ChildcareList';
+import { useViewings } from './components/ViewingChecklist';
+import { ViewingsModal } from './components/ViewingsModal';
+import { childcareNear, type ChildcareNear } from './lib/childcare';
 import { parseBikeLanes, type BikeLanes } from './lib/bikeLanes';
 import { PlaceCard, VolcanoCard } from './components/MapCards';
 import { VOLCANOES } from './data/volcanoes';
@@ -159,6 +163,10 @@ export function App(): React.ReactElement {
   const [showSlopeHeatmap, setShowSlopeHeatmap] = useState<boolean>(true);
   const [pinDropMode, setPinDropMode] = useState<PinDropMode>('none');
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [showPoints, setShowPoints] = useState<[number, number][] | null>(null);
+  const [viewingsOpen, setViewingsOpen] = useState(false);
+  const viewings = useViewings();
+  const childcare = useChildcare();
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(readSidebarOpen);
   const [selectedPlaceId, setSelectedPlaceId] = useState('');
   const [showVolcanoes, setShowVolcanoes] = useState(false);
@@ -422,6 +430,23 @@ export function App(): React.ReactElement {
     setSelectedDestinationId('custom-pin');
   }, []);
 
+  const childcareByApartmentId = useMemo(() => {
+    const out: Record<string, ChildcareNear[]> = {};
+    if (network && childcare.data) for (const a of apartments) out[a.id] = childcareNear(childcare.data, network, a);
+    return out;
+  }, [apartments, network, childcare.data]);
+
+  const handleChildcareRoute = useCallback(
+    (apartmentId: string, c: ChildcareNear) => {
+      setSelectedApartmentId(apartmentId);
+      handleSetDestinationAt(c.lng, c.lat, c.name);
+      const home = apartmentsRef.current.find((a) => a.id === apartmentId);
+      setShowPoints([...(home ? [[home.lng, home.lat] as [number, number]] : []), [c.lng, c.lat]]);
+      setMobilePanel('route');
+    },
+    [handleSetDestinationAt],
+  );
+
   const measureRoute = useCallback(
     (a: [number, number], b: [number, number]) =>
       network
@@ -595,6 +620,10 @@ export function App(): React.ReactElement {
         onExportJson={handleExportJson}
         sharedView={SHARED_VIEW}
         onHide={() => handleToggleSidebar(false)}
+        childcare={{ byApartment: childcareByApartmentId, failed: childcare.failed || networkStatus === 'failed', retry: childcare.retry }}
+        onChildcareRoute={handleChildcareRoute}
+        viewings={viewings}
+        onOpenViewings={() => setViewingsOpen(true)}
       />
       </div>
 
@@ -631,6 +660,7 @@ export function App(): React.ReactElement {
             measureRoute={measureRoute}
             places={places.results}
             placesKey={places.viewKey}
+            showPoints={showPoints}
             selectedPlace={selectedPlace}
             onSelectPlace={handleSelectPlace}
             showVolcanoes={showVolcanoes}
@@ -771,11 +801,23 @@ export function App(): React.ReactElement {
         ))}
       </nav>
 
+      <ViewingsModal
+        open={viewingsOpen && !publicMode}
+        apartments={apartments}
+        effortByApartmentId={effortByApartmentId}
+        childcareByApartmentId={childcareByApartmentId}
+        state={viewings}
+        onClose={() => setViewingsOpen(false)}
+        onSelectApartment={handleSelectApartment}
+        onDownload={downloadTextFile}
+      />
+
       <CompareModal
         open={compareOpen}
         apartments={apartments}
         effortByApartmentId={effortByApartmentId}
         campusPeakByApartmentId={campusPeakByApartmentId}
+        childcareByApartmentId={childcareByApartmentId}
         destinations={destinations}
         selectedApartmentId={activeApartment?.id ?? ''}
         publicMode={publicMode}
