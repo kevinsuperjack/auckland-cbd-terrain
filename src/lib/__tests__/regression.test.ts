@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import apartmentsData from '../../data/apartments.json';
+import apartmentsData from './fixtures/apartments.json';
 import destinationsData from '../../data/destinations.json';
 import { readFileSync } from 'node:fs';
 import type {
@@ -21,6 +21,7 @@ import {
   haversineDistanceM,
   summarizeApartmentEffort,
 } from '../gradient';
+import { findCampus } from '../campuses';
 import { buildNetwork, routeOnNetwork, type StreetNetworkData } from '../network';
 import {
   clearRoutingCache,
@@ -34,7 +35,9 @@ import {
 } from '../terrarium';
 
 const APARTMENTS = apartmentsData as Apartment[];
-const DESTINATIONS = destinationsData as Destination[];
+const CAMPUS = findCampus('uoa-city')!;
+const DESTINATIONS: Destination[] = [CAMPUS, ...(destinationsData as Destination[])];
+const CAP = 600;
 const NETWORK = buildNetwork(
   JSON.parse(readFileSync('public/data/street-network.json', 'utf8')) as StreetNetworkData,
 );
@@ -53,7 +56,7 @@ describe('gate 2 regression & edge-case checks', () => {
   });
 
   describe('real dataset integrity & scoring contracts', () => {
-    it('contains all 10 apartments, 8 destinations, and all 80 step-free routes with mirrored return metrics', () => {
+    it('contains every test apartment, 8 destinations, and all step-free routes with mirrored return metrics', () => {
       expect(APARTMENTS.length).toBeGreaterThanOrEqual(10);
       expect(DESTINATIONS).toHaveLength(8);
 
@@ -90,13 +93,10 @@ describe('gate 2 regression & edge-case checks', () => {
       }
     });
 
-    it('produces valid scores, grades, verdicts, and realistic Auckland CBD ordering for all 10 real apartments', () => {
-      const campus = DESTINATIONS.find((d) => d.id === 'future-skills-academy');
-      expect(campus).toBeDefined();
-
+    it('produces valid scores, grades, verdicts, and realistic Auckland CBD ordering for all test apartments', () => {
       const scoresById: Record<string, number> = {};
       for (const apt of APARTMENTS) {
-        const campusRoute = CACHED_ROUTES[`${apt.id}::${campus!.id}`];
+        const campusRoute = CACHED_ROUTES[`${apt.id}::${CAMPUS.id}`];
         const superDists = computeSupermarketDistances(apt, DESTINATIONS);
         const summary = summarizeApartmentEffort(apt, campusRoute, superDists, EMPTY_SLOPES);
 
@@ -110,11 +110,12 @@ describe('gate 2 regression & edge-case checks', () => {
         scoresById[apt.id] = summary.score;
       }
 
-      // Queen St / Airedale / Vogel Lane corridors should outscore steep ridge apartments
-      expect(scoresById['17-vogel-lane']).toBeGreaterThan(scoresById['mount-st-apartments']);
-      expect(scoresById['airedale-suites']).toBeGreaterThan(scoresById['mount-st-apartments']);
-      expect(scoresById['volt-apartments']).toBeGreaterThan(scoresById['tetra-house']);
-      expect(scoresById['volt-apartments']).toBeGreaterThan(scoresById['sugartree-altro']);
+      // Level walks along the ridge the campus stands on should outscore climbs out of the Queen Street valley
+      for (const level of ['test-14-waterloo-quadrant', 'test-1-parliament-street']) {
+        for (const climb of ['test-106-vincent-street', 'test-7-scotia-place']) {
+          expect(scoresById[level], `${level} against ${climb}`).toBeGreaterThan(scoresById[climb]);
+        }
+      }
     });
   });
 
@@ -122,18 +123,18 @@ describe('gate 2 regression & edge-case checks', () => {
     it('handles UTF-8 BOM, CRLF, escaped quotes, embedded newlines, empty rows, and zero/negative rent', () => {
       const adversarialCsv =
         '\uFEFFName,Address,Weekly Rent,Notes\r\n' +
-        '"Alpha ""Suite""\nTower","10 Queen St, CBD","$675/wk","Line1\r\nLine2"\r\n' +
+        '"Alpha ""Suite""\nTower","10 Queen St, CBD","$600/wk","Line1\r\nLine2"\r\n' +
         ',,,\r\n' +
         '"Zero Rent","20 Shortland St",0,\r\n' +
         '"Negative Rent","30 Albert St",-500,\r\n' +
-        '"Over Cap","40 Symonds St","$675.01","Boundary"\r\n';
+        '"Over Cap","40 Symonds St","$600.01","Boundary"\r\n';
 
-      const parsed = parseApartmentsCsv(adversarialCsv);
+      const parsed = parseApartmentsCsv(adversarialCsv, CAP);
       expect(parsed).toHaveLength(4);
 
       expect(parsed[0].name).toBe('Alpha "Suite"\nTower');
       expect(parsed[0].address).toBe('10 Queen St, CBD');
-      expect(parsed[0].weeklyRentNzd).toBe(675);
+      expect(parsed[0].weeklyRentNzd).toBe(600);
       expect(parsed[0].guardrailStatus).toBe('PASS');
       expect(parsed[0].featuresNotes).toBe('Line1\r\nLine2');
 
@@ -143,11 +144,11 @@ describe('gate 2 regression & edge-case checks', () => {
       expect(parsed[2].weeklyRentNzd).toBe(0);
       expect(parsed[2].guardrailStatus).toBe('UNKNOWN');
 
-      expect(parsed[3].weeklyRentNzd).toBe(675.01);
+      expect(parsed[3].weeklyRentNzd).toBe(600.01);
       expect(parsed[3].guardrailStatus).toBe('OVER_CAP');
 
       // Export & re-import round-trip preserves escaped quotes and embedded newlines
-      const sampleRoute = CACHED_ROUTES['volt-apartments::future-skills-academy'];
+      const sampleRoute = CACHED_ROUTES[`${APARTMENTS[0].id}::uoa-city`];
       const rows = parsed.map((apt) => ({
         apartment: apt,
         effort: summarizeApartmentEffort(
@@ -164,12 +165,12 @@ describe('gate 2 regression & edge-case checks', () => {
       expect(reimported[0].featuresNotes).toBe('Line1\r\nLine2');
     });
 
-    it('redacts all private fields across all 10 real apartments when publicMode = true', () => {
+    it('redacts all private fields across all test apartments when publicMode = true', () => {
       const rows = APARTMENTS.map((apt) => ({
         apartment: apt,
         effort: summarizeApartmentEffort(
           apt,
-          CACHED_ROUTES[`${apt.id}::future-skills-academy`],
+          CACHED_ROUTES[`${apt.id}::uoa-city`],
           computeSupermarketDistances(apt, DESTINATIONS),
           EMPTY_SLOPES,
         ),
@@ -203,7 +204,7 @@ describe('gate 2 regression & edge-case checks', () => {
       expect(publicJsonRaw).not.toContain('OVER_CAP');
 
       for (const forbiddenTerm of [
-        '$675',
+        '$600.01',
         'OVER_CAP',
         'OVER CAP',
         'within budget',
@@ -229,10 +230,10 @@ describe('gate 2 regression & edge-case checks', () => {
       }
 
       // Wrapped exported JSON can be re-parsed back into custom Apartments
-      const reimportedFromJson = parseApartmentsJson(publicJsonRaw);
+      const reimportedFromJson = parseApartmentsJson(publicJsonRaw, CAP);
       expect(reimportedFromJson).toHaveLength(APARTMENTS.length);
-      const mountSt = reimportedFromJson.find((a) => a.name === 'Mount St Apartments');
-      expect(mountSt?.guardrailStatus).toBe('OVER_CAP');
+      const overCap = reimportedFromJson.find((a) => a.weeklyRentNzd > CAP);
+      expect(overCap?.guardrailStatus).toBe('OVER_CAP');
     });
   });
 

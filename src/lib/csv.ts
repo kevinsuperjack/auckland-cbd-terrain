@@ -3,8 +3,7 @@ import type {
   ApartmentEffortSummary,
   GuardrailStatus,
 } from '../types/index.ts';
-
-const WEEKLY_CAP_NZD = 675;
+import { settings } from 'virtual:private-data';
 
 function slugifyId(text: string): string {
   const slug = text
@@ -76,11 +75,11 @@ function optionalText(raw: unknown): string | undefined {
   return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
 }
 
-function deriveGuardrail(weeklyRentNzd: number): GuardrailStatus {
-  if (weeklyRentNzd <= 0) {
+function deriveGuardrail(weeklyRentNzd: number, capNzd: number | undefined): GuardrailStatus {
+  if (weeklyRentNzd <= 0 || capNzd === undefined) {
     return 'UNKNOWN';
   }
-  return weeklyRentNzd > WEEKLY_CAP_NZD ? 'OVER_CAP' : 'PASS';
+  return weeklyRentNzd > capNzd ? 'OVER_CAP' : 'PASS';
 }
 
 function makeCustomId(name: string, index: number, usedIds: Set<string>): string {
@@ -173,7 +172,7 @@ function findColumnIndex(headers: string[], aliases: string[]): number {
 /**
  * Parses an RFC-4180 CSV string into custom Apartment objects using case-insensitive header aliases.
  */
-export function parseApartmentsCsv(csvText: string): Apartment[] {
+export function parseApartmentsCsv(csvText: string, capNzd = settings.weeklyCapNzd): Apartment[] {
   const matrix = parseCsvMatrix(csvText);
   if (matrix.length < 2) {
     return [];
@@ -267,7 +266,7 @@ export function parseApartmentsCsv(csvText: string): Apartment[] {
       weeklyRentNzd > 0 ? Math.round((weeklyRentNzd * 52) / 12) : 0;
     const weeklyRangeNzd =
       cell(row, colRange) || (weeklyRentNzd > 0 ? `$${weeklyRentNzd}/wk` : 'Unknown');
-    const guardrailStatus = deriveGuardrail(weeklyRentNzd);
+    const guardrailStatus = deriveGuardrail(weeklyRentNzd, capNzd);
 
     apartments.push({
       id: makeCustomId(displayName, apartments.length, usedIds),
@@ -302,7 +301,7 @@ export function parseApartmentsCsv(csvText: string): Apartment[] {
  * Parses a JSON array of Apartment or simplified listing objects into normalized custom Apartments.
  * Throws a descriptive Error on invalid JSON or non-array payloads.
  */
-export function parseApartmentsJson(jsonText: string): Apartment[] {
+export function parseApartmentsJson(jsonText: string, capNzd = settings.weeklyCapNzd): Apartment[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
@@ -355,7 +354,7 @@ export function parseApartmentsJson(jsonText: string): Apartment[] {
         : weeklyRentNzd > 0
           ? Math.round((weeklyRentNzd * 52) / 12)
           : 0;
-    const guardrailStatus = deriveGuardrail(weeklyRentNzd);
+    const guardrailStatus = deriveGuardrail(weeklyRentNzd, capNzd);
 
     apartments.push({
       id: makeCustomId(name, apartments.length, usedIds),
@@ -424,6 +423,7 @@ function escapeCsvCell(value: string | number): string {
 export function exportComparisonCsv(
   rows: Array<{ apartment: Apartment; effort: ApartmentEffortSummary }>,
   publicMode: boolean,
+  campusName = 'campus',
 ): string {
   const baseHeaders = [
     'Name',
@@ -440,7 +440,7 @@ export function exportComparisonCsv(
     'Effort Grade',
     'Immediate 150m Max (%)',
     'Immediate 150m P90 (%)',
-    'Walk to 350 Queen St (m)',
+    `Walk to ${campusName} (m)`,
     'Walk Time (min)',
     'Return Climb (m)',
     'Return Peak Grade (%)',

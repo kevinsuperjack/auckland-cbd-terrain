@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:personal": "tsc --noEmit && vite build --mode personal --outDir dist-personal",
     "preview": "vite preview",
     "test": "vitest run --dir src",
     "sync-sheet": "node scripts/sync-gsheet.mjs",

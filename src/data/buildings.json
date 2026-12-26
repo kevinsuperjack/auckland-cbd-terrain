@@ -1,0 +1,1625 @@
+{
+ "source": "Overture 2026-12-16.0",
+ "area": "Suburbs Auckland Central and Viaduct Basin; addresses with 6 or more unit numbers",
+ "attribution": "Addresses: LINZ via OpenAddresses, CC BY 4.0. Buildings: OpenStreetMap contributors, ODbL. Places: Overture Maps Foundation.",
+ "buildings": [
+  {
+   "id": "b-72-nelson-street",
+   "name": "Zest",
+   "address": "72 Nelson Street",
+   "units": 513,
+   "lat": -36.850653,
+   "lng": 174.759328
+  },
+  {
+   "id": "b-430-queen-street",
+   "name": "Volt Apartments",
+   "address": "430 Queen Street",
+   "units": 416,
+   "lat": -36.8544,
+   "lng": 174.763488
+  },
+  {
+   "id": "b-1-courthouse-lane",
+   "name": "Metropolis",
+   "address": "1 Courthouse Lane",
+   "units": 395,
+   "lat": -36.84817,
+   "lng": 174.76705,
+   "otherAddresses": "40 Kitchener Street",
+   "shortStay": true
+  },
+  {
+   "id": "b-70-daldy-street",
+   "name": "30 Madden",
+   "address": "70 Daldy Street",
+   "units": 311,
+   "lat": -36.841904,
+   "lng": 174.755148,
+   "otherAddresses": "155 Beaumont Street"
+  },
+  {
+   "id": "b-438-queen-street",
+   "name": "Queens Square Residences",
+   "address": "438 Queen Street",
+   "units": 307,
+   "lat": -36.854761,
+   "lng": 174.763339
+  },
+  {
+   "id": "b-145-nelson-street",
+   "name": "Sugartree Centro",
+   "address": "145 Nelson Street",
+   "units": 305,
+   "lat": -36.852305,
+   "lng": 174.757099
+  },
+  {
+   "id": "b-32-swanson-street",
+   "name": "Park Residences",
+   "address": "32 Swanson Street",
+   "units": 301,
+   "lat": -36.846009,
+   "lng": 174.764168,
+   "otherAddresses": "35 Albert Street",
+   "shortStay": true
+  },
+  {
+   "id": "b-106-vincent-street",
+   "name": "The Vincent",
+   "address": "106 Vincent Street",
+   "units": 300,
+   "lat": -36.853389,
+   "lng": 174.76035
+  },
+  {
+   "id": "b-10-commerce-street",
+   "name": "The Pacifica",
+   "address": "10 Commerce Street",
+   "units": 298,
+   "lat": -36.845663,
+   "lng": 174.768026
+  },
+  {
+   "id": "b-147-nelson-street",
+   "name": "Sugartree Altro",
+   "address": "147 Nelson Street",
+   "units": 297,
+   "lat": -36.852461,
+   "lng": 174.757604
+  },
+  {
+   "id": "b-26-te-taou-crescent",
+   "name": "Grand Central Apartments",
+   "address": "26 Te Taou Crescent",
+   "units": 289,
+   "lat": -36.848061,
+   "lng": 174.776248,
+   "shortStay": true
+  },
+  {
+   "id": "b-8-airedale-street",
+   "name": "Queens Residences",
+   "address": "8 Airedale Street",
+   "units": 277,
+   "lat": -36.853315,
+   "lng": 174.764116
+  },
+  {
+   "id": "b-13-mount-street",
+   "name": "Oxford Apartments",
+   "address": "13 Mount Street",
+   "units": 276,
+   "lat": -36.854422,
+   "lng": 174.766546,
+   "otherAddresses": "11 Mount Street",
+   "shortStay": true
+  },
+  {
+   "id": "b-135-hobson-street",
+   "name": "Imperial Gardens Apartments",
+   "address": "135 Hobson Street",
+   "units": 275,
+   "lat": -36.850511,
+   "lng": 174.760352
+  },
+  {
+   "id": "b-15-union-street",
+   "name": "",
+   "address": "15 Union Street",
+   "units": 268,
+   "lat": -36.852922,
+   "lng": 174.75671
+  },
+  {
+   "id": "b-44-liverpool-street",
+   "name": "Q Central Apartments",
+   "address": "44 Liverpool Street",
+   "units": 267,
+   "lat": -36.85607,
+   "lng": 174.76338,
+   "otherAddresses": "11A City Road; 11B City Road; 46 Liverpool Street; 52 Liverpool Street; 58 Liverpool Street; 34 Liverpool Street; 56 Liverpool Street; 54 Liverpool Street; 50 Liverpool Street; 48 Liverpool Street; 30 Liverpool Street; 32 Liverpool Street; 22 Liverpool Street; 36 Liverpool Street; 26 Liverpool Street; 24 Liverpool Street; 28 Liverpool Street; 11C City Road"
+  },
+  {
+   "id": "b-22-nelson-street",
+   "name": "Heritage Tower",
+   "address": "22 Nelson Street",
+   "units": 266,
+   "lat": -36.846881,
+   "lng": 174.760902
+  },
+  {
+   "id": "b-33-mount-street",
+   "name": "Mount Terrace",
+   "address": "33 Mount Street",
+   "units": 263,
+   "lat": -36.854582,
+   "lng": 174.766008,
+   "otherAddresses": "82 Wakefield Street"
+  },
+  {
+   "id": "b-1-parliament-street",
+   "name": "The Statesman",
+   "address": "1 Parliament Street",
+   "units": 245,
+   "lat": -36.84875,
+   "lng": 174.773056
+  },
+  {
+   "id": "b-2-beach-road",
+   "name": "Scene One",
+   "address": "2 Beach Road",
+   "units": 240,
+   "lat": -36.845243,
+   "lng": 174.771341
+  },
+  {
+   "id": "b-7-scotia-place",
+   "name": "Skyview",
+   "address": "7 Scotia Place",
+   "units": 229,
+   "lat": -36.856173,
+   "lng": 174.761212
+  },
+  {
+   "id": "b-8-ronayne-street",
+   "name": "The Landings",
+   "address": "8 Ronayne Street",
+   "units": 221,
+   "lat": -36.84923,
+   "lng": 174.775226,
+   "otherAddresses": "10 Ronayne Street"
+  },
+  {
+   "id": "b-53-cook-street",
+   "name": "Aura Apartments",
+   "address": "53 Cook Street",
+   "units": 220,
+   "lat": -36.851169,
+   "lng": 174.759123
+  },
+  {
+   "id": "b-2-dockside-lane",
+   "name": "The Docks",
+   "address": "2 Dockside Lane",
+   "units": 220,
+   "lat": -36.845495,
+   "lng": 174.773809,
+   "otherAddresses": "4 Dockside Lane; 6 Dockside Lane; 8 Dockside Lane"
+  },
+  {
+   "id": "b-149-nelson-street",
+   "name": "Ascent Apartments",
+   "address": "149 Nelson Street",
+   "units": 214,
+   "lat": -36.852923,
+   "lng": 174.757232
+  },
+  {
+   "id": "b-34-kingston-street",
+   "name": "",
+   "address": "34 Kingston Street",
+   "units": 211,
+   "lat": -36.847394,
+   "lng": 174.762271
+  },
+  {
+   "id": "b-147-hobson-street",
+   "name": "Harvard 147",
+   "address": "147 Hobson Street",
+   "units": 208,
+   "lat": -36.851026,
+   "lng": 174.759978
+  },
+  {
+   "id": "b-152-hobson-street",
+   "name": "Fiore on Hobson 1",
+   "address": "152 Hobson Street",
+   "units": 205,
+   "lat": -36.851336,
+   "lng": 174.760553
+  },
+  {
+   "id": "b-135-victoria-street-west",
+   "name": "Victopia",
+   "address": "135 Victoria Street West",
+   "units": 202,
+   "lat": -36.847407,
+   "lng": 174.76065
+  },
+  {
+   "id": "b-76-albert-street",
+   "name": "City Gardens Apartments",
+   "address": "76 Albert Street",
+   "units": 196,
+   "lat": -36.847688,
+   "lng": 174.764361
+  },
+  {
+   "id": "b-6-lorne-street",
+   "name": "Precinct Apartments",
+   "address": "6 Lorne Street",
+   "units": 185,
+   "lat": -36.84981,
+   "lng": 174.766111,
+   "shortStay": true
+  },
+  {
+   "id": "b-85-wakefield-street",
+   "name": "Tetra Serviced Apartments",
+   "address": "85 Wakefield Street",
+   "units": 182,
+   "lat": -36.855414,
+   "lng": 174.76558,
+   "shortStay": true
+  },
+  {
+   "id": "b-27-union-street",
+   "name": "Sugartree Prima",
+   "address": "27 Union Street",
+   "units": 180,
+   "lat": -36.852215,
+   "lng": 174.75624
+  },
+  {
+   "id": "b-156-vincent-street",
+   "name": "Eclipse Apartments",
+   "address": "156 Vincent Street",
+   "units": 174,
+   "lat": -36.854824,
+   "lng": 174.759346
+  },
+  {
+   "id": "b-30-beach-road",
+   "name": "Scene Three",
+   "address": "30 Beach Road",
+   "units": 171,
+   "lat": -36.845723,
+   "lng": 174.772832
+  },
+  {
+   "id": "b-75-victoria-street-west",
+   "name": "Victoria Residence",
+   "address": "75 Victoria Street West",
+   "units": 170,
+   "lat": -36.848083,
+   "lng": 174.762911
+  },
+  {
+   "id": "b-85-beach-road",
+   "name": "The Beach",
+   "address": "85 Beach Road",
+   "units": 168,
+   "lat": -36.847726,
+   "lng": 174.77351
+  },
+  {
+   "id": "b-1-emily-place",
+   "name": "Tower Hill Apartments",
+   "address": "1 Emily Place",
+   "units": 160,
+   "lat": -36.845885,
+   "lng": 174.770347
+  },
+  {
+   "id": "b-47-hobson-street",
+   "name": "H47 Apartments",
+   "address": "47 Hobson Street",
+   "units": 159,
+   "lat": -36.847149,
+   "lng": 174.761744
+  },
+  {
+   "id": "b-2-white-street",
+   "name": "Bianco off Queen",
+   "address": "2 White Street",
+   "units": 157,
+   "lat": -36.855558,
+   "lng": 174.764052,
+   "otherAddresses": "8 White Street",
+   "shortStay": true
+  },
+  {
+   "id": "b-47-beach-road",
+   "name": "The Antipodean",
+   "address": "47 Beach Road",
+   "units": 156,
+   "lat": -36.846659,
+   "lng": 174.772571,
+   "otherAddresses": "41 Beach Road"
+  },
+  {
+   "id": "b-113-vincent-street",
+   "name": "Winsun Heights",
+   "address": "113 Vincent Street",
+   "units": 155,
+   "lat": -36.853566,
+   "lng": 174.759418
+  },
+  {
+   "id": "b-14-waterloo-quadrant",
+   "name": "The Connaught",
+   "address": "14 Waterloo Quadrant",
+   "units": 154,
+   "lat": -36.848542,
+   "lng": 174.771017
+  },
+  {
+   "id": "b-141-pakenham-street-west",
+   "name": "Artisan",
+   "address": "141 Pakenham Street West",
+   "units": 151,
+   "lat": -36.842839,
+   "lng": 174.755844
+  },
+  {
+   "id": "b-207-federal-street",
+   "name": "Federal City Apartments",
+   "address": "207 Federal Street",
+   "units": 151,
+   "lat": -36.851161,
+   "lng": 174.761046
+  },
+  {
+   "id": "b-76-wakefield-street",
+   "name": "Sapphire Apartments",
+   "address": "76 Wakefield Street",
+   "units": 149,
+   "lat": -36.854519,
+   "lng": 174.765651
+  },
+  {
+   "id": "b-421-queen-street",
+   "name": "Kiwi on Queen",
+   "address": "421 Queen Street",
+   "units": 148,
+   "lat": -36.857063,
+   "lng": 174.761475
+  },
+  {
+   "id": "b-45-union-street",
+   "name": "",
+   "address": "45 Union Street",
+   "units": 148,
+   "lat": -36.851568,
+   "lng": 174.755863,
+   "otherAddresses": "47 Union Street"
+  },
+  {
+   "id": "b-32-eden-crescent",
+   "name": "32 Eden",
+   "address": "32 Eden Crescent",
+   "units": 146,
+   "lat": -36.848294,
+   "lng": 174.772416
+  },
+  {
+   "id": "b-23-emily-place",
+   "name": "Silo Apartments",
+   "address": "23 Emily Place",
+   "units": 137,
+   "lat": -36.846429,
+   "lng": 174.770305
+  },
+  {
+   "id": "b-57-mahuhu-crescent",
+   "name": "Hudson Brown Apartments",
+   "address": "57 Mahuhu Crescent",
+   "units": 132,
+   "lat": -36.847389,
+   "lng": 174.775698,
+   "otherAddresses": "55 Mahuhu Crescent"
+  },
+  {
+   "id": "b-508-queen-street",
+   "name": "",
+   "address": "508 Queen Street",
+   "units": 131,
+   "lat": -36.857131,
+   "lng": 174.762075
+  },
+  {
+   "id": "b-11-union-street",
+   "name": "Harbour Green",
+   "address": "11 Union Street",
+   "units": 131,
+   "lat": -36.853184,
+   "lng": 174.756967
+  },
+  {
+   "id": "b-36-day-street",
+   "name": "C-Vu Apartments",
+   "address": "36 Day Street",
+   "units": 130,
+   "lat": -36.85667,
+   "lng": 174.757174
+  },
+  {
+   "id": "b-132-vincent-street",
+   "name": "",
+   "address": "132 Vincent Street",
+   "units": 129,
+   "lat": -36.85415,
+   "lng": 174.759966
+  },
+  {
+   "id": "b-132-halsey-street",
+   "name": "",
+   "address": "132 Halsey Street",
+   "units": 124,
+   "lat": -36.84261,
+   "lng": 174.75755
+  },
+  {
+   "id": "b-77-halsey-street",
+   "name": "Halsey",
+   "address": "77 Halsey Street",
+   "units": 117,
+   "lat": -36.844032,
+   "lng": 174.757446,
+   "otherAddresses": "75 Halsey Street; 79 Halsey Street; 81 Halsey Street"
+  },
+  {
+   "id": "b-17-vogel-lane",
+   "name": "Alpha Apartments",
+   "address": "17 Vogel Lane",
+   "units": 113,
+   "lat": -36.84718,
+   "lng": 174.760767
+  },
+  {
+   "id": "b-74-albert-street",
+   "name": "Barclay Suites",
+   "address": "74 Albert Street",
+   "units": 112,
+   "lat": -36.847402,
+   "lng": 174.764266,
+   "shortStay": true
+  },
+  {
+   "id": "b-135-vincent-street",
+   "name": "Dynasty Gardens",
+   "address": "135 Vincent Street",
+   "units": 111,
+   "lat": -36.854245,
+   "lng": 174.75905
+  },
+  {
+   "id": "b-18-beach-road",
+   "name": "Scene Two",
+   "address": "18 Beach Road",
+   "units": 111,
+   "lat": -36.845482,
+   "lng": 174.772161
+  },
+  {
+   "id": "b-189-hobson-street",
+   "name": "Stanford Apartments",
+   "address": "189 Hobson Street",
+   "units": 110,
+   "lat": -36.852209,
+   "lng": 174.759116
+  },
+  {
+   "id": "b-369-queen-street",
+   "name": "Queens Park Residences",
+   "address": "369 Queen Street",
+   "units": 108,
+   "lat": -36.855083,
+   "lng": 174.762292
+  },
+  {
+   "id": "b-70-sale-street",
+   "name": "Grace Victoria Quarter",
+   "address": "70 Sale Street",
+   "units": 107,
+   "lat": -36.849914,
+   "lng": 174.754907
+  },
+  {
+   "id": "b-2-eden-crescent",
+   "name": "Argent Hall",
+   "address": "2 Eden Crescent",
+   "units": 107,
+   "lat": -36.84713,
+   "lng": 174.771305
+  },
+  {
+   "id": "b-70-anzac-avenue",
+   "name": "Connect Apartments",
+   "address": "70 Anzac Avenue",
+   "units": 105,
+   "lat": -36.847636,
+   "lng": 174.772861
+  },
+  {
+   "id": "b-100-anzac-avenue",
+   "name": "Centur on Anzac",
+   "address": "100 Anzac Avenue",
+   "units": 104,
+   "lat": -36.848432,
+   "lng": 174.773707,
+   "otherAddresses": "98 Anzac Avenue"
+  },
+  {
+   "id": "b-9-princes-street",
+   "name": "The International",
+   "address": "9 Princes Street",
+   "units": 103,
+   "lat": -36.847629,
+   "lng": 174.769742
+  },
+  {
+   "id": "b-14-upper-queen-street",
+   "name": "",
+   "address": "14 Upper Queen Street",
+   "units": 101,
+   "lat": -36.858661,
+   "lng": 174.761367
+  },
+  {
+   "id": "b-238-karangahape-road",
+   "name": "George Court",
+   "address": "238 Karangahape Road",
+   "units": 100,
+   "lat": -36.858165,
+   "lng": 174.759316
+  },
+  {
+   "id": "b-38a-liverpool-street",
+   "name": "Life Apartments",
+   "address": "38A Liverpool Street",
+   "units": 98,
+   "lat": -36.856192,
+   "lng": 174.763536
+  },
+  {
+   "id": "b-18-scotia-place",
+   "name": "Nova En Scotia",
+   "address": "18 Scotia Place",
+   "units": 90,
+   "lat": -36.856098,
+   "lng": 174.760914
+  },
+  {
+   "id": "b-15-city-road",
+   "name": "Q City Apartments",
+   "address": "15 City Road",
+   "units": 90,
+   "lat": -36.856534,
+   "lng": 174.762428
+  },
+  {
+   "id": "b-125-customs-street-west",
+   "name": "Viaduct Point",
+   "address": "125 Customs Street West",
+   "units": 88,
+   "lat": -36.844032,
+   "lng": 174.760085
+  },
+  {
+   "id": "b-15-nelson-street",
+   "name": "",
+   "address": "15 Nelson Street",
+   "units": 87,
+   "lat": -36.846699,
+   "lng": 174.760287
+  },
+  {
+   "id": "b-79-airedale-street",
+   "name": "",
+   "address": "79 Airedale Street",
+   "units": 86,
+   "lat": -36.855753,
+   "lng": 174.765008,
+   "likely": true
+  },
+  {
+   "id": "b-121-customs-street-west",
+   "name": "The Point",
+   "address": "121 Customs Street West",
+   "units": 86,
+   "lat": -36.843539,
+   "lng": 174.76005,
+   "shortStay": true
+  },
+  {
+   "id": "b-8-scotia-place",
+   "name": "The Lapwood Spiral",
+   "address": "8 Scotia Place",
+   "units": 84,
+   "lat": -36.856495,
+   "lng": 174.760772
+  },
+  {
+   "id": "b-105-albert-street",
+   "name": "The Manhattan",
+   "address": "105 Albert Street",
+   "units": 80,
+   "lat": -36.849089,
+   "lng": 174.762909
+  },
+  {
+   "id": "b-4-st-paul-street",
+   "name": "Saint Paul's Apartments",
+   "address": "4 St Paul Street",
+   "units": 76,
+   "lat": -36.854173,
+   "lng": 174.767592
+  },
+  {
+   "id": "b-83-halsey-street",
+   "name": "Stratis",
+   "address": "83 Halsey Street",
+   "units": 74,
+   "lat": -36.844097,
+   "lng": 174.758016
+  },
+  {
+   "id": "b-168-hobson-street",
+   "name": "Fiore Hobson 2",
+   "address": "168 Hobson Street",
+   "units": 74,
+   "lat": -36.851507,
+   "lng": 174.760347
+  },
+  {
+   "id": "b-85-daldy-street",
+   "name": "Pavilions",
+   "address": "85 Daldy Street",
+   "units": 73,
+   "lat": -36.842828,
+   "lng": 174.755741
+  },
+  {
+   "id": "b-208-hobson-street",
+   "name": "Hobson Heights",
+   "address": "208 Hobson Street",
+   "units": 73,
+   "lat": -36.852873,
+   "lng": 174.759431
+  },
+  {
+   "id": "b-25-rutland-street",
+   "name": "The Aucklander",
+   "address": "25 Rutland Street",
+   "units": 71,
+   "lat": -36.852253,
+   "lng": 174.765406
+  },
+  {
+   "id": "b-72-wellesley-street-west",
+   "name": "Kingsbridge Apartments",
+   "address": "72 Wellesley Street West",
+   "units": 69,
+   "lat": -36.849946,
+   "lng": 174.760323
+  },
+  {
+   "id": "b-88-cook-street",
+   "name": "",
+   "address": "88 Cook Street",
+   "units": 66,
+   "lat": -36.85103,
+   "lng": 174.75654
+  },
+  {
+   "id": "b-62-queen-street",
+   "name": "Portland Tower",
+   "address": "62 Queen Street",
+   "units": 66,
+   "lat": -36.845651,
+   "lng": 174.766564,
+   "shortStay": true
+  },
+  {
+   "id": "b-109-vincent-street",
+   "name": "Rodney Apartments",
+   "address": "109 Vincent Street",
+   "units": 65,
+   "lat": -36.853436,
+   "lng": 174.759496
+  },
+  {
+   "id": "b-99-anzac-avenue",
+   "name": "",
+   "address": "99 Anzac Avenue",
+   "units": 65,
+   "lat": -36.848388,
+   "lng": 174.773012
+  },
+  {
+   "id": "b-146-fanshawe-street",
+   "name": "Marina Park Apartments",
+   "address": "146 Fanshawe Street",
+   "units": 64,
+   "lat": -36.846674,
+   "lng": 174.757149
+  },
+  {
+   "id": "b-5-parliament-street",
+   "name": "Westminster Court",
+   "address": "5 Parliament Street",
+   "units": 58,
+   "lat": -36.848992,
+   "lng": 174.772089
+  },
+  {
+   "id": "b-117-victoria-street-west",
+   "name": "The Peaks",
+   "address": "117 Victoria Street West",
+   "units": 57,
+   "lat": -36.847544,
+   "lng": 174.761098
+  },
+  {
+   "id": "b-89-victoria-street-west",
+   "name": "The Wiltshire on Victoria",
+   "address": "89 Victoria Street West",
+   "units": 57,
+   "lat": -36.847874,
+   "lng": 174.7622
+  },
+  {
+   "id": "b-51-albert-street",
+   "name": "51 Albert",
+   "address": "51 Albert Street",
+   "units": 57,
+   "lat": -36.846402,
+   "lng": 174.764009
+  },
+  {
+   "id": "b-6-victoria-street-east",
+   "name": "Queen Victoria Building",
+   "address": "6 Victoria Street East",
+   "units": 55,
+   "lat": -36.848881,
+   "lng": 174.765713
+  },
+  {
+   "id": "b-27-rutland-street",
+   "name": "Library 27",
+   "address": "27 Rutland Street",
+   "units": 53,
+   "lat": -36.852291,
+   "lng": 174.76553
+  },
+  {
+   "id": "b-36-eden-crescent",
+   "name": "",
+   "address": "36 Eden Crescent",
+   "units": 53,
+   "lat": -36.848402,
+   "lng": 174.772706
+  },
+  {
+   "id": "b-20-pakenham-street-east",
+   "name": "",
+   "address": "20 Pakenham Street East",
+   "units": 52,
+   "lat": -36.844656,
+   "lng": 174.759737
+  },
+  {
+   "id": "b-92-nelson-street",
+   "name": "Regatta Court",
+   "address": "92 Nelson Street",
+   "units": 52,
+   "lat": -36.852124,
+   "lng": 174.758436,
+   "shortStay": true
+  },
+  {
+   "id": "b-22-pakenham-street-east",
+   "name": "",
+   "address": "22 Pakenham Street East",
+   "units": 50,
+   "lat": -36.844378,
+   "lng": 174.759282
+  },
+  {
+   "id": "b-70-pitt-street",
+   "name": "The Chatham",
+   "address": "70 Pitt Street",
+   "units": 48,
+   "lat": -36.856868,
+   "lng": 174.759279
+  },
+  {
+   "id": "b-125a-hobson-street",
+   "name": "Imperial Apartments",
+   "address": "125A Hobson Street",
+   "units": 44,
+   "lat": -36.850049,
+   "lng": 174.760043
+  },
+  {
+   "id": "b-88-anzac-avenue",
+   "name": "Harbour Royal",
+   "address": "88 Anzac Avenue",
+   "units": 44,
+   "lat": -36.848006,
+   "lng": 174.773318
+  },
+  {
+   "id": "b-16-market-place",
+   "name": "The Vibe",
+   "address": "16 Market Place",
+   "units": 43,
+   "lat": -36.84442,
+   "lng": 174.761111
+  },
+  {
+   "id": "b-182-federal-street",
+   "name": "Hampton Court",
+   "address": "182 Federal Street",
+   "units": 43,
+   "lat": -36.850414,
+   "lng": 174.761851
+  },
+  {
+   "id": "b-4-short-street",
+   "name": "Seaview Apartments",
+   "address": "4 Short Street",
+   "units": 43,
+   "lat": -36.847247,
+   "lng": 174.771676
+  },
+  {
+   "id": "b-21-hargreaves-street",
+   "name": "",
+   "address": "21 Hargreaves Street",
+   "units": 42,
+   "lat": -36.846884,
+   "lng": 174.749508
+  },
+  {
+   "id": "b-196-hobson-street",
+   "name": "Auckland City Apartments",
+   "address": "196 Hobson Street",
+   "units": 41,
+   "lat": -36.852537,
+   "lng": 174.75968
+  },
+  {
+   "id": "b-17-federal-street",
+   "name": "Federal Terraces",
+   "address": "17 Federal Street",
+   "units": 41,
+   "lat": -36.845179,
+   "lng": 174.763655
+  },
+  {
+   "id": "b-85-halsey-street",
+   "name": "North",
+   "address": "85 Halsey Street",
+   "units": 39,
+   "lat": -36.843602,
+   "lng": 174.757681,
+   "otherAddresses": "87 Halsey Street; 89 Halsey Street"
+  },
+  {
+   "id": "b-6-dock-street",
+   "name": "The Vulcan",
+   "address": "6 Dock Street",
+   "units": 38,
+   "lat": -36.84765,
+   "lng": 174.757019
+  },
+  {
+   "id": "b-30-upper-queen-street",
+   "name": "",
+   "address": "30 Upper Queen Street",
+   "units": 37,
+   "lat": -36.859341,
+   "lng": 174.760959
+  },
+  {
+   "id": "b-39-pitt-street",
+   "name": "Hopetoun Delta",
+   "address": "39 Pitt Street",
+   "units": 36,
+   "lat": -36.855938,
+   "lng": 174.758028
+  },
+  {
+   "id": "b-23-upper-queen-street",
+   "name": "Westmount Apartments",
+   "address": "23 Upper Queen Street",
+   "units": 36,
+   "lat": -36.859174,
+   "lng": 174.760484
+  },
+  {
+   "id": "b-77-victoria-street-west",
+   "name": "Victoria City Apartments",
+   "address": "77 Victoria Street West",
+   "units": 35,
+   "lat": -36.847985,
+   "lng": 174.762471
+  },
+  {
+   "id": "b-36-wellesley-street-east",
+   "name": "Saint James Apartments",
+   "address": "36 Wellesley Street East",
+   "units": 35,
+   "lat": -36.851093,
+   "lng": 174.765877
+  },
+  {
+   "id": "b-23-hargreaves-street",
+   "name": "",
+   "address": "23 Hargreaves Street",
+   "units": 33,
+   "lat": -36.847084,
+   "lng": 174.749544
+  },
+  {
+   "id": "b-18-hobson-street",
+   "name": "Nautilus Apartments",
+   "address": "18 Hobson Street",
+   "units": 33,
+   "lat": -36.84526,
+   "lng": 174.763236
+  },
+  {
+   "id": "b-1-cobden-street",
+   "name": "The Lighthouse",
+   "address": "1 Cobden Street",
+   "units": 31,
+   "lat": -36.858664,
+   "lng": 174.755552
+  },
+  {
+   "id": "b-97-shortland-street",
+   "name": "Shortlands Apartments",
+   "address": "97 Shortland Street",
+   "units": 29,
+   "lat": -36.847183,
+   "lng": 174.769992
+  },
+  {
+   "id": "b-23-graham-street",
+   "name": "The Galleries",
+   "address": "23 Graham Street",
+   "units": 28,
+   "lat": -36.846476,
+   "lng": 174.759447
+  },
+  {
+   "id": "b-9-victoria-street-east",
+   "name": "The Lister Building",
+   "address": "9 Victoria Street East",
+   "units": 28,
+   "lat": -36.849386,
+   "lng": 174.765843
+  },
+  {
+   "id": "b-11-nicholas-street",
+   "name": "Lord Nelson Apartments",
+   "address": "11 Nicholas Street",
+   "units": 27,
+   "lat": -36.852319,
+   "lng": 174.758397
+  },
+  {
+   "id": "b-26-poynton-terrace",
+   "name": "Oasis",
+   "address": "26 Poynton Terrace",
+   "units": 25,
+   "lat": -36.857157,
+   "lng": 174.760627
+  },
+  {
+   "id": "b-93-shortland-street",
+   "name": "Shortland Flats",
+   "address": "93 Shortland Street",
+   "units": 25,
+   "lat": -36.847096,
+   "lng": 174.769813
+  },
+  {
+   "id": "b-8-dock-street",
+   "name": "",
+   "address": "8 Dock Street",
+   "units": 24,
+   "lat": -36.847429,
+   "lng": 174.756662
+  },
+  {
+   "id": "b-101-greys-avenue",
+   "name": "Lower Greys Avenue Flats",
+   "address": "101 Greys Avenue",
+   "units": 24,
+   "lat": -36.854198,
+   "lng": 174.760874,
+   "otherAddresses": "95 Greys Avenue; 97 Greys Avenue"
+  },
+  {
+   "id": "b-88-nelson-street",
+   "name": "",
+   "address": "88 Nelson Street",
+   "units": 22,
+   "lat": -36.851907,
+   "lng": 174.758436
+  },
+  {
+   "id": "b-1-beresford-square",
+   "name": "Former Pitt Street Fire Station",
+   "address": "1 Beresford Square",
+   "units": 20,
+   "lat": -36.856674,
+   "lng": 174.758479
+  },
+  {
+   "id": "b-3-parliament-street",
+   "name": "Windsor Towers",
+   "address": "3 Parliament Street",
+   "units": 20,
+   "lat": -36.849038,
+   "lng": 174.77244
+  },
+  {
+   "id": "b-40-eden-crescent",
+   "name": "Darlinghurst Apartments",
+   "address": "40 Eden Crescent",
+   "units": 20,
+   "lat": -36.84849,
+   "lng": 174.772797
+  },
+  {
+   "id": "b-9-upper-queen-street",
+   "name": "",
+   "address": "9 Upper Queen Street",
+   "units": 19,
+   "lat": -36.858773,
+   "lng": 174.760756
+  },
+  {
+   "id": "b-155-beach-road",
+   "name": "The Cube",
+   "address": "155 Beach Road",
+   "units": 19,
+   "lat": -36.849725,
+   "lng": 174.774104
+  },
+  {
+   "id": "b-295-karangahape-road",
+   "name": "Two-Nine-Five K'Road",
+   "address": "295 Karangahape Road",
+   "units": 18,
+   "lat": -36.857471,
+   "lng": 174.75786
+  },
+  {
+   "id": "b-52-sale-street",
+   "name": "Sale Street Residences",
+   "address": "52 Sale Street",
+   "units": 18,
+   "lat": -36.849705,
+   "lng": 174.755591
+  },
+  {
+   "id": "b-142-vincent-street",
+   "name": "Vincent House",
+   "address": "142 Vincent Street",
+   "units": 17,
+   "lat": -36.854402,
+   "lng": 174.759616
+  },
+  {
+   "id": "b-105-anzac-avenue",
+   "name": "Towny Apartments",
+   "address": "105 Anzac Avenue",
+   "units": 16,
+   "lat": -36.848556,
+   "lng": 174.773182
+  },
+  {
+   "id": "b-126-vincent-street",
+   "name": "Vincent Tower",
+   "address": "126 Vincent Street",
+   "units": 15,
+   "lat": -36.853913,
+   "lng": 174.760055
+  },
+  {
+   "id": "b-11-parliament-street",
+   "name": "Corner Courtville",
+   "address": "11 Parliament Street",
+   "units": 15,
+   "lat": -36.849271,
+   "lng": 174.77156
+  },
+  {
+   "id": "b-7-eden-crescent",
+   "name": "The Cresent",
+   "address": "7 Eden Crescent",
+   "units": 15,
+   "lat": -36.847852,
+   "lng": 174.771316
+  },
+  {
+   "id": "b-20-wolfe-street",
+   "name": "Dunningham House",
+   "address": "20 Wolfe Street",
+   "units": 14,
+   "lat": -36.844839,
+   "lng": 174.763541
+  },
+  {
+   "id": "b-198-federal-street",
+   "name": "Federal Court",
+   "address": "198 Federal Street",
+   "units": 14,
+   "lat": -36.850736,
+   "lng": 174.761713
+  },
+  {
+   "id": "b-47-st-paul-street",
+   "name": "47 Saint Paul Street Accommodation",
+   "address": "47 St Paul Street",
+   "units": 14,
+   "lat": -36.85373,
+   "lng": 174.765576
+  },
+  {
+   "id": "b-20-waterloo-quadrant",
+   "name": "Waterloo Towers",
+   "address": "20 Waterloo Quadrant",
+   "units": 14,
+   "lat": -36.849091,
+   "lng": 174.771596
+  },
+  {
+   "id": "b-20-poynton-terrace",
+   "name": "Espano",
+   "address": "20 Poynton Terrace",
+   "units": 13,
+   "lat": -36.857122,
+   "lng": 174.760394
+  },
+  {
+   "id": "b-109-queen-street",
+   "name": "",
+   "address": "109 Queen Street",
+   "units": 13,
+   "lat": -36.846183,
+   "lng": 174.765899
+  },
+  {
+   "id": "b-9-parliament-street",
+   "name": "Middle Courtville",
+   "address": "9 Parliament Street",
+   "units": 13,
+   "lat": -36.849193,
+   "lng": 174.771805
+  },
+  {
+   "id": "b-3-edinburgh-street",
+   "name": "",
+   "address": "3 Edinburgh Street",
+   "units": 12,
+   "lat": -36.859197,
+   "lng": 174.754701
+  },
+  {
+   "id": "b-143-pakenham-street-west",
+   "name": "Mews",
+   "address": "143 Pakenham Street West",
+   "units": 10,
+   "lat": -36.842866,
+   "lng": 174.755671
+  },
+  {
+   "id": "b-28-market-place",
+   "name": "",
+   "address": "28 Market Place",
+   "units": 10,
+   "lat": -36.843877,
+   "lng": 174.761407
+  },
+  {
+   "id": "b-24-market-place",
+   "name": "",
+   "address": "24 Market Place",
+   "units": 10,
+   "lat": -36.844054,
+   "lng": 174.761337
+  },
+  {
+   "id": "b-20-market-place",
+   "name": "",
+   "address": "20 Market Place",
+   "units": 10,
+   "lat": -36.84423,
+   "lng": 174.761264
+  },
+  {
+   "id": "b-134-halsey-street",
+   "name": "",
+   "address": "134 Halsey Street",
+   "units": 10,
+   "lat": -36.842516,
+   "lng": 174.757578
+  },
+  {
+   "id": "b-203-hobson-street",
+   "name": "Hobson Lofts",
+   "address": "203 Hobson Street",
+   "units": 9,
+   "lat": -36.852617,
+   "lng": 174.759066
+  },
+  {
+   "id": "b-3-eden-crescent",
+   "name": "Eden Hall",
+   "address": "3 Eden Crescent",
+   "units": 9,
+   "lat": -36.84777,
+   "lng": 174.771123
+  },
+  {
+   "id": "b-1-ophir-street",
+   "name": "1 on Ophir",
+   "address": "1 Ophir Street",
+   "units": 8,
+   "lat": -36.86059,
+   "lng": 174.753916
+  },
+  {
+   "id": "b-121-beach-road",
+   "name": "Jade House",
+   "address": "121 Beach Road",
+   "units": 8,
+   "lat": -36.848596,
+   "lng": 174.77418
+  },
+  {
+   "id": "b-10-eden-crescent",
+   "name": "Cargen Flats",
+   "address": "10 Eden Crescent",
+   "units": 7,
+   "lat": -36.847884,
+   "lng": 174.771845
+  },
+  {
+   "id": "b-16-gore-street",
+   "name": "",
+   "address": "16 Gore Street",
+   "units": 393,
+   "lat": -36.84593,
+   "lng": 174.768935,
+   "likely": true,
+   "shortStay": true
+  },
+  {
+   "id": "b-11-liverpool-street",
+   "name": "CityZone",
+   "address": "11 Liverpool Street",
+   "units": 246,
+   "lat": -36.856507,
+   "lng": 174.763684,
+   "likely": true
+  },
+  {
+   "id": "b-206-victoria-street-west",
+   "name": "",
+   "address": "206 Victoria Street West",
+   "units": 236,
+   "lat": -36.848401,
+   "lng": 174.75552,
+   "likely": true
+  },
+  {
+   "id": "b-65-fort-street",
+   "name": "",
+   "address": "65 Fort Street",
+   "units": 229,
+   "lat": -36.846492,
+   "lng": 174.76973,
+   "likely": true
+  },
+  {
+   "id": "b-105-queen-street",
+   "name": "The Guardian",
+   "address": "105 Queen Street",
+   "units": 171,
+   "lat": -36.845975,
+   "lng": 174.765828,
+   "likely": true
+  },
+  {
+   "id": "b-85-customs-street-west",
+   "name": "",
+   "address": "85 Customs Street West",
+   "units": 145,
+   "lat": -36.843375,
+   "lng": 174.763212,
+   "likely": true
+  },
+  {
+   "id": "b-1-greys-avenue",
+   "name": "",
+   "address": "1 Greys Avenue",
+   "units": 124,
+   "lat": -36.852702,
+   "lng": 174.762174,
+   "likely": true
+  },
+  {
+   "id": "b-57-wakefield-street",
+   "name": "Fiore Wakefield 3",
+   "address": "57 Wakefield Street",
+   "units": 119,
+   "lat": -36.854481,
+   "lng": 174.764936,
+   "likely": true
+  },
+  {
+   "id": "b-2-tapora-street",
+   "name": "Wherescape",
+   "address": "2 Tapora Street",
+   "units": 113,
+   "lat": -36.84634,
+   "lng": 174.774509,
+   "likely": true,
+   "shortStay": true
+  },
+  {
+   "id": "b-188-hobson-street",
+   "name": "VR Auckland City",
+   "address": "188 Hobson Street",
+   "units": 108,
+   "lat": -36.852276,
+   "lng": 174.759886,
+   "likely": true,
+   "shortStay": true
+  },
+  {
+   "id": "b-47-wakefield-street",
+   "name": "",
+   "address": "47 Wakefield Street",
+   "units": 74,
+   "lat": -36.854278,
+   "lng": 174.764937,
+   "likely": true
+  },
+  {
+   "id": "b-11-durham-street-east",
+   "name": "Whitcombe and Tombs Building",
+   "address": "11 Durham Street East",
+   "units": 65,
+   "lat": -36.848474,
+   "lng": 174.765961,
+   "likely": true
+  },
+  {
+   "id": "b-148-quay-street",
+   "name": "",
+   "address": "148 Quay Street",
+   "units": 61,
+   "lat": -36.843795,
+   "lng": 174.768155,
+   "likely": true
+  },
+  {
+   "id": "b-99-customs-street-west",
+   "name": "The Quays",
+   "address": "99 Customs Street West",
+   "units": 59,
+   "lat": -36.843272,
+   "lng": 174.762679,
+   "likely": true
+  },
+  {
+   "id": "b-31-day-street",
+   "name": "",
+   "address": "31 Day Street",
+   "units": 57,
+   "lat": -36.857099,
+   "lng": 174.757364,
+   "likely": true
+  },
+  {
+   "id": "b-22-emily-place",
+   "name": "",
+   "address": "22 Emily Place",
+   "units": 57,
+   "lat": -36.846054,
+   "lng": 174.771237,
+   "likely": true
+  },
+  {
+   "id": "b-10-fisher-point-drive",
+   "name": "",
+   "address": "10 Fisher-Point Drive",
+   "units": 56,
+   "lat": -36.84695,
+   "lng": 174.750889,
+   "likely": true
+  },
+  {
+   "id": "b-16-liverpool-street",
+   "name": "City Lights",
+   "address": "16 Liverpool Street",
+   "units": 50,
+   "lat": -36.857065,
+   "lng": 174.762564,
+   "likely": true
+  },
+  {
+   "id": "b-81-wakefield-street",
+   "name": "",
+   "address": "81 Wakefield Street",
+   "units": 48,
+   "lat": -36.855238,
+   "lng": 174.765521,
+   "likely": true
+  },
+  {
+   "id": "b-37-39-federal-street",
+   "name": "Hobson Towers East",
+   "address": "37-39 Federal Street",
+   "units": 44,
+   "lat": -36.845974,
+   "lng": 174.763369,
+   "likely": true
+  },
+  {
+   "id": "b-43-anzac-avenue",
+   "name": "Block 6",
+   "address": "43 Anzac Avenue",
+   "units": 42,
+   "lat": -36.846801,
+   "lng": 174.771655,
+   "likely": true
+  },
+  {
+   "id": "b-18-federal-street",
+   "name": "",
+   "address": "18 Federal Street",
+   "units": 41,
+   "lat": -36.845248,
+   "lng": 174.764215,
+   "likely": true
+  },
+  {
+   "id": "b-20-upper-queen-street",
+   "name": "",
+   "address": "20 Upper Queen Street",
+   "units": 37,
+   "lat": -36.858986,
+   "lng": 174.761334,
+   "likely": true
+  },
+  {
+   "id": "b-55-57-high-street",
+   "name": "Lewis Eady Building",
+   "address": "55-57 High Street",
+   "units": 37,
+   "lat": -36.848596,
+   "lng": 174.766192,
+   "likely": true
+  },
+  {
+   "id": "b-22-fisher-point-drive",
+   "name": "",
+   "address": "22 Fisher-Point Drive",
+   "units": 34,
+   "lat": -36.846701,
+   "lng": 174.750065,
+   "likely": true
+  },
+  {
+   "id": "b-39-anzac-avenue",
+   "name": "Block 7",
+   "address": "39 Anzac Avenue",
+   "units": 32,
+   "lat": -36.846724,
+   "lng": 174.771551,
+   "likely": true
+  },
+  {
+   "id": "b-95-anzac-avenue",
+   "name": "",
+   "address": "95 Anzac Avenue",
+   "units": 31,
+   "lat": -36.848247,
+   "lng": 174.772909,
+   "likely": true
+  },
+  {
+   "id": "b-2-queen-street",
+   "name": "Endeans Building",
+   "address": "2 Queen Street",
+   "units": 30,
+   "lat": -36.843649,
+   "lng": 174.76752,
+   "likely": true
+  },
+  {
+   "id": "b-68-greys-avenue",
+   "name": "",
+   "address": "68 Greys Avenue",
+   "units": 29,
+   "lat": -36.854437,
+   "lng": 174.761314,
+   "likely": true
+  },
+  {
+   "id": "b-75-anzac-avenue",
+   "name": "",
+   "address": "75 Anzac Avenue",
+   "units": 28,
+   "lat": -36.847814,
+   "lng": 174.772385,
+   "likely": true
+  },
+  {
+   "id": "b-41-albert-street",
+   "name": "",
+   "address": "41 Albert Street",
+   "units": 23,
+   "lat": -36.846254,
+   "lng": 174.764102,
+   "likely": true
+  },
+  {
+   "id": "b-11-pakenham-street-east",
+   "name": "",
+   "address": "11 Pakenham Street East",
+   "units": 21,
+   "lat": -36.844218,
+   "lng": 174.760938,
+   "likely": true
+  },
+  {
+   "id": "b-47-customs-street-east",
+   "name": "Achilles House",
+   "address": "47 Customs Street East",
+   "units": 20,
+   "lat": -36.845323,
+   "lng": 174.768049,
+   "likely": true
+  },
+  {
+   "id": "b-4-lorne-street",
+   "name": "",
+   "address": "4 Lorne Street",
+   "units": 20,
+   "lat": -36.849654,
+   "lng": 174.766133,
+   "likely": true
+  },
+  {
+   "id": "b-7-15-emily-place",
+   "name": "The Carlise",
+   "address": "7-15 Emily Place",
+   "units": 20,
+   "lat": -36.846044,
+   "lng": 174.770705,
+   "likely": true
+  }
+ ]
+}

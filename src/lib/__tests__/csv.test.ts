@@ -8,9 +8,9 @@ import {
 } from '../csv';
 
 const SAMPLE_APT: Apartment = {
-  id: 'volt-apartments',
-  name: 'Volt Apartments',
-  address: '430 Queen Street, Auckland CBD',
+  id: 'example-apartments',
+  name: 'Example Apartments',
+  address: '1 Example Street, Auckland CBD',
   lat: -36.8556,
   lng: 174.7634,
   layout: '2 Bed, 1 Bath',
@@ -21,7 +21,7 @@ const SAMPLE_APT: Apartment = {
   moveInCashNzd: 2525,
   guardrailStatus: 'PASS',
   applicationStatus: 'Shortlisted',
-  featuresNotes: 'Near 350 Queen St',
+  featuresNotes: 'Near campus',
   activeUnitRef: 'UNIT-402-SECRET',
   privateNotes: 'Negotiate move-in date with agent',
   portalLabel: 'TradeMe',
@@ -29,9 +29,9 @@ const SAMPLE_APT: Apartment = {
 
 const OVER_CAP_APT: Apartment = {
   ...SAMPLE_APT,
-  id: 'mount-st-apartments',
-  name: 'Mount St Apartments',
-  address: '15 Mount Street',
+  id: 'hillside-example',
+  name: 'Hillside Example',
+  address: '2 Example Street',
   lat: -36.8535,
   lng: 174.7678,
   weeklyRentNzd: 680,
@@ -41,12 +41,12 @@ const OVER_CAP_APT: Apartment = {
   moveInCashNzd: 3400,
   guardrailStatus: 'OVER_CAP',
   applicationStatus: 'Over Budget',
-  activeUnitRef: 'UNIT-15M-PRIVATE',
-  privateNotes: 'Too steep and over $675 cap',
+  activeUnitRef: 'UNIT-2-PRIVATE',
+  privateNotes: 'Too steep and over $600 cap',
 };
 
 const SAMPLE_EFFORT: ApartmentEffortSummary = {
-  apartmentId: 'volt-apartments',
+  apartmentId: 'example-apartments',
   score: 88,
   grade: 'A',
   verdict: 'Easy flat stroller walk',
@@ -68,16 +68,16 @@ describe('csv & json import/export', () => {
     it('parses quoted commas/addresses, strips currency formatting, and assigns PASS/OVER_CAP/UNKNOWN guardrails', () => {
       const csv = [
         'Building / Complex,Address,Weekly Rent (NZD),Layout,Lat,Lng,Features',
-        '"Volt Apartments","430 Queen Street, Auckland CBD",$505/wk,"1 Bed, Study",-36.8556,174.7634,"Quiet courtyard, lift"',
-        '"Luxury Penthouse","15 Mount Street, Auckland","$1,200","2 Bed",-36.8535,174.7678,"Steep hill"',
+        '"Example Apartments","1 Example Street, Auckland CBD",$505/wk,"1 Bed, Study",-36.8556,174.7634,"Quiet courtyard, lift"',
+        '"Luxury Penthouse","2 Example Street, Auckland","$1,200","2 Bed",-36.8535,174.7678,"Steep hill"',
         '"Unknown Rent Flat","88 Symonds Street",TBA,"Studio",-36.856,174.765,"No price listed"',
       ].join('\n');
 
-      const parsed = parseApartmentsCsv(csv);
+      const parsed = parseApartmentsCsv(csv, 600);
       expect(parsed).toHaveLength(3);
 
-      expect(parsed[0].name).toBe('Volt Apartments');
-      expect(parsed[0].address).toBe('430 Queen Street, Auckland CBD');
+      expect(parsed[0].name).toBe('Example Apartments');
+      expect(parsed[0].address).toBe('1 Example Street, Auckland CBD');
       expect(parsed[0].weeklyRentNzd).toBe(505);
       expect(parsed[0].monthlyRentNzd).toBe(Math.round((505 * 52) / 12));
       expect(parsed[0].guardrailStatus).toBe('PASS');
@@ -113,7 +113,7 @@ describe('csv & json import/export', () => {
         },
       ]);
 
-      const parsed = parseApartmentsJson(json);
+      const parsed = parseApartmentsJson(json, 600);
       expect(parsed).toHaveLength(2);
       expect(parsed[0].name).toBe('City Gardens');
       expect(parsed[0].weeklyRentNzd).toBe(590);
@@ -135,7 +135,7 @@ describe('csv & json import/export', () => {
   describe('exportComparisonCsv & round-trip', () => {
     it('round-trips exported CSV through parseApartmentsCsv preserving Lat/Lng and core fields', () => {
       const csv = exportComparisonCsv([{ apartment: SAMPLE_APT, effort: SAMPLE_EFFORT }], false);
-      const reimported = parseApartmentsCsv(csv);
+      const reimported = parseApartmentsCsv(csv, 600);
 
       expect(reimported).toHaveLength(1);
       expect(reimported[0].name).toBe(SAMPLE_APT.name);
@@ -170,8 +170,8 @@ describe('csv & json import/export', () => {
       expect(publicCsv).not.toContain('Private Notes');
       expect(publicCsv).not.toContain('Negotiate move-in date with agent');
       // Safe fields remain visible
-      expect(publicCsv).toContain('Volt Apartments');
-      expect(publicCsv).toContain('430 Queen Street, Auckland CBD');
+      expect(publicCsv).toContain('Example Apartments');
+      expect(publicCsv).toContain('1 Example Street, Auckland CBD');
 
       const privateCsv = exportComparisonCsv(rows, false);
       expect(privateCsv).toContain('Guardrail Status');
@@ -206,7 +206,7 @@ describe('csv & json import/export', () => {
       expect(publicRaw).not.toContain('Negotiate move-in date with agent');
       expect(publicRaw).not.toContain('OVER_CAP');
       // Safe public fields remain
-      expect(pubApt.name).toBe('Volt Apartments');
+      expect(pubApt.name).toBe('Example Apartments');
       expect(pubApt.weeklyRentNzd).toBe(505);
 
       const privateRaw = exportComparisonJson(rows, false);

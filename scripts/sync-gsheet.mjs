@@ -7,9 +7,11 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..');
-const OUTPUT_PATH = path.join(PROJECT_ROOT, 'src', 'data', 'apartments.json');
+const OUTPUT_PATH = path.join(PROJECT_ROOT, 'src', 'data', 'private', 'apartments.json');
+const SETTINGS_PATH = path.join(PROJECT_ROOT, 'src', 'data', 'private', 'settings.json');
+const SETTINGS = fs.existsSync(SETTINGS_PATH) ? JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8')) : {};
 
-const SPREADSHEET_ID = '1JZ4FxRPb1R5-IB2ZDilP0SguHhS6t2cbWxXLfnZK3PE';
+const SPREADSHEET_ID = process.env.SPREADSHEET_ID || SETTINGS.spreadsheetId;
 const USER_AGENT = 'AucklandCBDTerrainExplorer/1.0';
 const NOMINATIM_VIEWBOX = '174.745,-36.838,174.782,-36.866';
 const NOMINATIM_DELAY_MS = 1100;
@@ -38,8 +40,11 @@ function sanitizePublicFeaturesNotes(rawNotes) {
   const text = String(rawNotes ?? '').trim();
   if (!text) return '';
 
-  const PRIVATE_CLAUSE_RE =
-    /\$\s*675|\b(?:over|within)\s+(?:nz\$?\s*675\/wk\s+)?cap\b|\bwithin\s+budget\b|\bover\s+budget\b|\bnegotiate\b|\bdiscount\b/i;
+  const cap = Number(SETTINGS.weeklyCapNzd) || '\\d+';
+  const PRIVATE_CLAUSE_RE = new RegExp(
+    `\\$\\s*${cap}|\\b(?:over|within)\\s+(?:nz\\$?\\s*${cap}/wk\\s+)?cap\\b|\\b(?:within|over)\\s+budget\\b|\\bnegotiate\\b|\\bdiscount\\b`,
+    'i'
+  );
 
   const clauses = text
     .split(/\s*;\s*/)
@@ -361,6 +366,12 @@ async function main() {
     const resolved = path.resolve(process.cwd(), args.file);
     rawOutput = fs.readFileSync(resolved, 'utf8');
   } else {
+    if (!SPREADSHEET_ID) {
+      console.error(
+        '[sync-gsheet] Set "spreadsheetId" in src/data/private/settings.json, or the SPREADSHEET_ID variable.'
+      );
+      process.exit(1);
+    }
     const gsheetsBin = process.env.GSHEETS_BIN || 'gsheets';
     try {
       rawOutput = execFileSync(
@@ -377,7 +388,7 @@ async function main() {
         }`
       );
       console.error(
-        '[sync-gsheet] Existing src/data/apartments.json was NOT modified.'
+        '[sync-gsheet] Existing src/data/private/apartments.json was NOT modified.'
       );
       process.exit(1);
     }
@@ -390,14 +401,14 @@ async function main() {
   } catch (err) {
     console.error(`[sync-gsheet] Parse error: ${err.message}`);
     console.error(
-      '[sync-gsheet] Existing src/data/apartments.json was NOT modified.'
+      '[sync-gsheet] Existing src/data/private/apartments.json was NOT modified.'
     );
     process.exit(1);
   }
 
   if (!apartments || apartments.length === 0) {
     console.error(
-      '[sync-gsheet] Yielded zero valid apartment rows. Exiting without overwriting src/data/apartments.json.'
+      '[sync-gsheet] Yielded zero valid apartment rows. Exiting without overwriting src/data/private/apartments.json.'
     );
     process.exit(1);
   }

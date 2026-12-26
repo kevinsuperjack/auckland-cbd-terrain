@@ -19,26 +19,43 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  Destination,
   Apartment,
   ApartmentEffortSummary,
   EffortGrade,
   FilterPreset,
   GeocodingResult,
+  ListSource,
   PinDropMode,
   SortKey,
 } from '../types';
 import { geocodeBatchWithPacing, isInAuckland, searchAucklandCbdAddress } from '../lib/geocoding';
+import { apartments as privateApartments, settings } from 'virtual:private-data';
 import type { MergeResult } from '../lib/importMerge';
 import { LocalSchools, useSchools } from './LocalSchools';
-import { AreaRentLine } from './AreaRentLine';
+import { AreaRentLine, AreaRentsLine } from './AreaRentLine';
 import { FloodLine, type FloodResults } from './FloodPanel';
 import { ChildcareList } from './ChildcareList';
 import { ViewingChecklist, type ViewingsState } from './ViewingChecklist';
+import { CAMPUSES, CAMPUS_GROUPS } from '../lib/campuses';
 import type { ChildcareNear } from '../lib/childcare';
 import { isStarted } from '../lib/viewings';
 import { parseApartmentsCsv, parseApartmentsJson } from '../lib/csv';
 
+/** Cards drawn at once: the building list is long, and each card holds schools, childcare and more */
+const PAGE = 40;
+
 interface ApartmentSidebarProps {
+  list: ListSource;
+  myCount: number;
+  buildingCount: number;
+  onChangeList: (list: ListSource) => void;
+  /** Buildings graded so far, or null when that does not apply */
+  scored: number | null;
+  listingsByBuilding: Record<string, Apartment[]>;
+  startedCount: number;
+  campus: Destination;
+  onChangeCampus: (id: string) => void;
   apartments: Apartment[];
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
   campusPeakByApartmentId: Record<string, number>;
@@ -62,6 +79,9 @@ interface ApartmentSidebarProps {
   onOpenViewings: () => void;
 }
 
+/** True only where the page holds the user's own listings, see vite.config.ts */
+const HAS_PRIVATE = privateApartments.length > 0;
+
 const GRADE_BADGE_CLASSES: Record<EffortGrade, string> = {
   A: 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/50',
   B: 'bg-teal-500/20 text-teal-300 ring-1 ring-teal-400/50',
@@ -83,6 +103,15 @@ function getSlopePillClasses(pct: number): string {
 }
 
 export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
+  list,
+  myCount,
+  buildingCount,
+  onChangeList,
+  scored,
+  listingsByBuilding,
+  startedCount,
+  campus,
+  onChangeCampus,
   apartments,
   effortByApartmentId,
   campusPeakByApartmentId,
@@ -106,6 +135,9 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   onOpenViewings,
 }) => {
   const schools = useSchools();
+  const buildings = list === 'buildings';
+  const [nameQuery, setNameQuery] = useState('');
+  const [limit, setLimit] = useState(PAGE);
   const [sortKey, setSortKey] = useState<SortKey>('effort');
   const [filterPreset, setFilterPreset] = useState<FilterPreset | 'shortlist'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -122,10 +154,11 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
 
   // Reset private filters when entering publicMode
   useEffect(() => {
-    if (publicMode && filterPreset !== 'all' && filterPreset !== 'flatGentle') {
+    const listingsOnly = filterPreset === 'withinCap' || filterPreset === 'topPicks';
+    if ((publicMode && filterPreset !== 'all' && filterPreset !== 'flatGentle') || (buildings && listingsOnly)) {
       setFilterPreset('all');
     }
-  }, [publicMode, filterPreset]);
+  }, [publicMode, filterPreset, buildings]);
 
   // Debounced Nominatim CBD search
   useEffect(() => {
@@ -306,7 +339,10 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   };
 
   const filteredAndSorted = useMemo(() => {
+    const words = buildings ? nameQuery.toLowerCase().split(/\s+/).filter(Boolean) : [];
     const filtered = apartments.filter((apt) => {
+      const text = `${apt.name} ${apt.address} ${apt.building?.otherAddresses ?? ''}`.toLowerCase();
+      if (!words.every((w) => text.includes(w))) return false;
       const effort = effortByApartmentId[apt.id];
       if (filterPreset === 'flatGentle') {
         return effort !== undefined && (campusPeakByApartmentId[apt.id] ?? effort.returnHomePeakPct) <= 10;
@@ -329,7 +365,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       const effA = effortByApartmentId[a.id];
       const effB = effortByApartmentId[b.id];
 
-      if (sortKey === 'effort') {
+      if (sortKey === 'effort' || (buildings && sortKey === 'rent')) {
         return (effB?.score ?? -1) - (effA?.score ?? -1);
       }
       if (sortKey === 'peakGrade') {
@@ -347,9 +383,17 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       }
       return 0;
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, filterPreset, publicMode, sortKey, viewings.viewings]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, filterPreset, publicMode, sortKey, viewings.viewings, buildings, nameQuery]);
 
-  const startedCount = apartments.filter((a) => isStarted(viewings.viewings[a.id])).length;
+  // Start again from the top of the list when its contents change
+  useEffect(() => setLimit(PAGE), [list, filterPreset, sortKey, nameQuery, campus.id]);
+
+  // A building picked on the map may be further down than the cards drawn so far, so it goes first
+  const shown = useMemo(() => {
+    const top = filteredAndSorted.slice(0, limit);
+    const selected = filteredAndSorted.findIndex((a) => a.id === selectedApartmentId);
+    return selected >= limit ? [filteredAndSorted[selected], ...top] : top;
+  }, [filteredAndSorted, limit, selectedApartmentId]);
 
   return (
     <aside className="no-print flex h-full w-full shrink-0 flex-col overflow-y-auto md:w-[380px] md:overflow-hidden border-r border-slate-800 bg-slate-950 text-slate-100 lg:w-[410px]">
@@ -361,7 +405,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
               Auckland CBD Terrain Explorer
             </h1>
             <p className="text-xs text-slate-400">
-              3D Slope &amp; Stroller Effort to 350 Queen St
+              3D slopes and walking effort to your campus
             </p>
           </div>
 
@@ -372,8 +416,10 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
               onClick={onTogglePublicMode}
               title={
                 publicMode
-                  ? 'Switch to Personal Mode (shows budget cap, PHP & private notes)'
-                  : "Hides budget and notes on screen only. They stay readable in the page's code, so do not send this to anyone yet"
+                  ? 'Show budget and private notes again'
+                  : HAS_PRIVATE
+                    ? "Hides budget and notes on screen only. They stay readable in the page's code, so do not send this to anyone yet"
+                    : 'Hides your notes and viewings on screen'
               }
               className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition ${
                 publicMode
@@ -389,7 +435,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             <button
               type="button"
               onClick={handleCopyShareLink}
-              title="Copy link. Warning: private notes are hidden on screen but still readable in the page's code"
+              title={HAS_PRIVATE ? "Copy link. Warning: private notes are hidden on screen but still readable in the page's code" : 'Copy a link to this view'}
               className="flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-xs font-medium text-slate-300 transition hover:bg-slate-700 hover:text-white"
             >
               {copiedLink ? (
@@ -482,8 +528,10 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
 
         {copiedLink && (
           <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200">
-            Link copied. Budget and notes are hidden on screen, but someone technical can still read them in the page's
-            code. Apartments you added yourself are not included.
+            Link copied.{' '}
+            {HAS_PRIVATE &&
+              "Budget and notes are hidden on screen, but someone technical can still read them in the page's code. "}
+            Apartments you added yourself are not included.
           </p>
         )}
 
@@ -572,6 +620,76 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
         )}
       </div>
 
+      {/* Which list: the user's own listings or every building */}
+      <div className="border-b border-slate-800 px-4 py-2.5">
+        {myCount > 0 && (
+          <div role="group" aria-label="What to show" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900 p-1">
+            {(
+              [
+                ['mine', `My list (${myCount})`],
+                ['buildings', `All buildings (${buildingCount})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={list === id}
+                onClick={() => list !== id && onChangeList(id)}
+                className={`min-h-9 rounded-md px-2 text-xs font-semibold transition ${
+                  list === id ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {buildings && (
+          <>
+            <p className={`text-xs text-slate-400 ${myCount > 0 ? 'mt-2' : ''}`}>
+              Apartment buildings in the city centre. Being listed here doesn't mean a unit is for rent now.
+            </p>
+            <input
+              type="search"
+              value={nameQuery}
+              onChange={(e) => setNameQuery(e.target.value)}
+              placeholder="Find a building by name or street"
+              aria-label="Find a building by name or street"
+              className="mt-2 min-h-9 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+            />
+            {scored !== null && scored < buildingCount && (
+              <p role="status" className="mt-1.5 text-xs text-sky-300">
+                Working out scores: {scored} of {buildingCount}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Campus: every score, walk time and sort order is measured from here */}
+      <div className="border-b border-slate-800 px-4 py-2.5">
+        <label htmlFor="campus" className="text-xs font-semibold text-slate-200">
+          Your campus
+        </label>
+        <select
+          id="campus"
+          value={campus.id}
+          onChange={(e) => onChangeCampus(e.target.value)}
+          className="mt-1 min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 text-sm font-medium text-slate-100 focus:border-sky-500 focus:outline-none"
+        >
+          {CAMPUS_GROUPS.map((g) => (
+            <optgroup key={g.id} label={g.label}>
+              {CAMPUSES.filter((c) => c.group === g.id).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.address})
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-slate-400">Scores and walk times are worked out for this campus.</p>
+      </div>
+
       {/* Sort & Filter Controls */}
       <div className="border-b border-slate-800 px-4 py-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -580,15 +698,15 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             <span>Sort:</span>
           </div>
           <select
-            value={sortKey}
+            value={buildings && sortKey === 'rent' ? 'effort' : sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
             aria-label="Sort apartments by"
             className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-200 focus:border-sky-500 focus:outline-none"
           >
             <option value="effort">Effort Score (Flatter First)</option>
             <option value="peakGrade">Peak Grade % (Lowest First)</option>
-            <option value="walkTime">Walk Time to 350 Queen St</option>
-            <option value="rent">Weekly Rent (Lowest First)</option>
+            <option value="walkTime">Walk Time to {campus.shortName}</option>
+            {!buildings && <option value="rent">Weekly Rent (Lowest First)</option>}
           </select>
         </div>
 
@@ -619,7 +737,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
 
           {!publicMode && (
             <>
-              <button
+              {!buildings && settings.weeklyCapNzd !== undefined && <button
                 type="button"
                 onClick={() => setFilterPreset('withinCap')}
                 className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
@@ -628,8 +746,8 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                     : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                 }`}
               >
-                Within $675 Cap
-              </button>
+                Within ${settings.weeklyCapNzd} Cap
+              </button>}
 
               <button
                 type="button"
@@ -643,7 +761,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                 My viewings
               </button>
 
-              <button
+              {!buildings && HAS_PRIVATE && <button
                 type="button"
                 onClick={() => setFilterPreset('topPicks')}
                 className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
@@ -654,7 +772,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
               >
                 <Sparkles className="h-3 w-3" />
                 Top Picks
-              </button>
+              </button>}
             </>
           )}
         </div>
@@ -664,10 +782,11 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       <div className="space-y-2.5 px-3 py-3 md:flex-1 md:overflow-y-auto">
         {filteredAndSorted.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-center text-xs text-slate-400">
-            No apartments match the selected filter.
+            No {buildings ? 'buildings' : 'apartments'} match.
           </div>
         ) : (
-          filteredAndSorted.map((apt) => {
+          shown.map((apt) => {
+            const yours = publicMode ? [] : listingsByBuilding[apt.id] ?? [];
             const effort = effortByApartmentId[apt.id];
             const peakGrade = campusPeakByApartmentId[apt.id];
             const isSelected = apt.id === selectedApartmentId;
@@ -705,7 +824,11 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                       )}
                     </div>
                     <p className="truncate text-xs text-slate-400">
-                      {apt.address} · {apt.layout}
+                      {apt.building
+                        ? [apt.name !== apt.address && apt.address, apt.building.otherAddresses && `also ${apt.building.otherAddresses}`]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : `${apt.address} · ${apt.layout}`}
                     </p>
                   </div>
 
@@ -724,7 +847,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                 {/* Terrain & Rent Metrics Grid */}
                 <div className="mt-2.5 grid grid-cols-4 gap-1.5 text-center">
                   <div className="rounded-lg bg-slate-950/70 px-1.5 py-1">
-                    <div className="text-xs text-slate-400">Walk 350Q</div>
+                    <div className="text-xs text-slate-400">To campus</div>
                     <div className="text-xs font-semibold text-slate-100">
                       {effort ? `${Math.round(effort.walkToCampusDistanceM)}m` : '—'}
                     </div>
@@ -750,18 +873,43 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                   </div>
 
                   <div className="rounded-lg bg-slate-950/70 px-1.5 py-1">
-                    <div className="text-xs text-slate-400">Weekly NZD</div>
+                    <div className="text-xs text-slate-400">{apt.building ? 'Units' : 'Weekly NZD'}</div>
                     <div className="mt-0.5 font-mono text-xs font-bold text-white">
-                      {apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}` : 'N/A'}
+                      {apt.building ? `~${apt.building.units}` : apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}` : 'N/A'}
                     </div>
                   </div>
                 </div>
 
-                <AreaRentLine apartment={apt} />
+                {yours.length > 0 && (
+                  <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-2 py-1.5 text-xs text-emerald-100">
+                    <span className="font-semibold">On your list:</span>
+                    {yours.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectApartment(a.id);
+                        }}
+                        className="block py-0.5 text-left font-semibold text-emerald-300 hover:underline"
+                      >
+                        {a.name}
+                        {a.weeklyRentNzd > 0 && `, $${a.weeklyRentNzd} a week`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(apt.building?.likely || apt.building?.shortStay) && (
+                  <p className="mt-2 text-xs text-amber-200">
+                    {apt.building.likely && 'Probably apartments, but the map data does not confirm it. '}
+                    {apt.building.shortStay && 'A hotel or short-stay business also uses this address.'}
+                  </p>
+                )}
+                {apt.building ? <AreaRentsLine place={apt} /> : <AreaRentLine apartment={apt} />}
                 <FloodLine result={flood.results[apt.id]} failed={flood.failed} onOpen={() => onShowFlood(apt.id)} />
 
-                {/* Private Mode Guardrail, PHP & Notes */}
-                {!publicMode && (
+                {/* Budget and status, hidden in agency view */}
+                {!publicMode && !apt.building && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                     <span
                       className={`rounded px-1.5 py-0.5 font-bold ${
@@ -871,6 +1019,21 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                 />
                 <LocalSchools apartment={apt} state={schools} />
 
+                {apt.building && (
+                  <a
+                    href={`https://www.google.com/search?q=${encodeURIComponent(
+                      `"${apt.address}" ${apt.name === apt.address ? '' : apt.name} Auckland apartment for rent`,
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-2 inline-flex min-h-6 items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200"
+                  >
+                    <span>Search Google for rentals here</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden />
+                  </a>
+                )}
+
                 {/* Footer Row */}
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-1.5 text-xs">
                   <span className="text-xs text-slate-400">
@@ -895,6 +1058,15 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
               </div>
             );
           })
+        )}
+        {filteredAndSorted.length > limit && (
+          <button
+            type="button"
+            onClick={() => setLimit((n) => n + PAGE)}
+            className="min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 text-xs font-semibold text-sky-300 hover:bg-slate-800"
+          >
+            Show {Math.min(PAGE, filteredAndSorted.length - limit)} more of {filteredAndSorted.length}
+          </button>
         )}
       </div>
     </aside>

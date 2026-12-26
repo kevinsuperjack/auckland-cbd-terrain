@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import apartmentsData from './data/apartments.json';
+import { apartments as privateApartments } from 'virtual:private-data';
 import destinationsData from './data/destinations.json';
 import type {
   Apartment,
@@ -7,6 +7,7 @@ import type {
   CachedRoutesMap,
   Destination,
   ElevationPoint,
+  ListSource,
   PinDropMode,
   RouteProfile,
   StreetSlopeGeoJSON,
@@ -40,6 +41,10 @@ import { floodAt } from './lib/flood';
 import { useChildcare } from './components/ChildcareList';
 import { useViewings } from './components/ViewingChecklist';
 import { ViewingsModal } from './components/ViewingsModal';
+import { findCampus, initialCampusId, readSavedCampus, saveCampus } from './lib/campuses';
+import { BUILDINGS, buildingFor, isBuildingId } from './lib/buildings';
+import { useBatched } from './lib/useBatched';
+import { isStarted } from './lib/viewings';
 import { childcareNear, type ChildcareNear } from './lib/childcare';
 import { parseBikeLanes, type BikeLanes } from './lib/bikeLanes';
 import { PlaceCard, VolcanoCard } from './components/MapCards';
@@ -49,7 +54,8 @@ import { ElevationProfilePanel } from './components/ElevationProfilePanel';
 import { CompareModal } from './components/CompareModal';
 import { List, PanelLeftOpen, Map as MapIcon, Route as RouteIcon } from 'lucide-react';
 
-const INITIAL_APARTMENTS = apartmentsData as Apartment[];
+/** The user's own listings: empty in a normal build, see vite.config.ts */
+const INITIAL_APARTMENTS: Apartment[] = privateApartments;
 const INITIAL_DESTINATIONS = destinationsData as Destination[];
 const CACHED_ROUTES: CachedRoutesMap = {};
 const PARAMS = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
@@ -58,7 +64,12 @@ const PARAMS = new URLSearchParams(typeof window === 'undefined' ? '' : window.l
 const SHARED_VIEW = PARAMS.get('shared') === '1';
 
 type MobilePanel = 'map' | 'list' | 'route';
-const CAMPUS_DESTINATION_ID = 'future-skills-academy';
+
+const INITIAL_LIST: ListSource =
+  INITIAL_APARTMENTS.length === 0 || PARAMS.get('list') === 'buildings' || isBuildingId(PARAMS.get('apt') ?? '')
+    ? 'buildings'
+    : 'mine';
+const INITIAL_CHOICES = INITIAL_LIST === 'buildings' ? BUILDINGS : INITIAL_APARTMENTS;
 
 const EMPTY_SLOPES: StreetSlopeGeoJSON = {
   type: 'FeatureCollection',
@@ -105,6 +116,16 @@ function supermarketDistances(net: StreetNetwork | null, apt: Apartment, destina
   return computeSupermarketDistances(apt, destinations);
 }
 
+// Supermarkets don't change with the campus, so keep their distances when only the campus changes
+const superCache = new WeakMap<Apartment, { net: StreetNetwork; result: { id: string; distanceM: number }[] }>();
+function cachedSupermarkets(net: StreetNetwork, apt: Apartment, destinations: Destination[]) {
+  const hit = superCache.get(apt);
+  if (hit?.net === net) return hit.result;
+  const result = supermarketDistances(net, apt, destinations);
+  superCache.set(apt, { net, result });
+  return result;
+}
+
 const SIDEBAR_KEY = 'terrain-sidebar-open';
 function readSidebarOpen(): boolean {
   try {
@@ -127,21 +148,35 @@ function downloadTextFile(filename: string, content: string, mimeType: string): 
 }
 
 export function App(): React.ReactElement {
-  const [apartments, setApartments] = useState<Apartment[]>(INITIAL_APARTMENTS);
-  const [destinations] = useState<Destination[]>(INITIAL_DESTINATIONS);
+  const [mine, setMine] = useState<Apartment[]>(INITIAL_APARTMENTS);
+  const [list, setList] = useState<ListSource>(INITIAL_LIST);
+  const [buildingsOpened, setBuildingsOpened] = useState(INITIAL_LIST === 'buildings');
+  const showingBuildings = list === 'buildings';
+  const apartments = showingBuildings ? BUILDINGS : mine;
+  const everything = useMemo(() => [...mine, ...BUILDINGS], [mine]);
+  useEffect(() => {
+    if (showingBuildings) setBuildingsOpened(true);
+  }, [showingBuildings]);
+  const [campusId, setCampusId] = useState<string>(() => initialCampusId(PARAMS, readSavedCampus()));
+  const campusDestination = findCampus(campusId)!;
+  // Only the chosen campus is shown, so the map is not covered in campus labels
+  const destinations = useMemo<Destination[]>(
+    () => [campusDestination, ...INITIAL_DESTINATIONS],
+    [campusDestination],
+  );
   const [slopes, setSlopes] = useState<StreetSlopeGeoJSON>(EMPTY_SLOPES);
   const [publicMode, setPublicMode] = useState<boolean>(readInitialPublicMode);
 
   const [selectedApartmentId, setSelectedApartmentId] = useState<string>(
-    INITIAL_APARTMENTS.find((a) => a.id === PARAMS.get('apt'))?.id ??
-      INITIAL_APARTMENTS[0]?.id ??
+    INITIAL_CHOICES.find((a) => a.id === PARAMS.get('apt'))?.id ??
+      INITIAL_CHOICES[0]?.id ??
       '',
   );
   const [customDestination, setCustomDestination] = useState<Destination | null>(readCustomDestination);
   const [selectedDestinationId, setSelectedDestinationId] = useState<string>(
     PARAMS.get('dest') === 'custom-pin' && customDestination ? 'custom-pin' :
     INITIAL_DESTINATIONS.find((d) => d.id === PARAMS.get('dest'))?.id ??
-      (PARAMS.get('dest') === 'nearest-supermarket' ? 'nearest-supermarket' : CAMPUS_DESTINATION_ID),
+      (PARAMS.get('dest') === 'nearest-supermarket' ? 'nearest-supermarket' : campusId),
   );
   const [direction, setDirection] = useState<WalkDirection>(
     PARAMS.get('dir') === 'return' ? 'return' : 'outbound',
@@ -152,7 +187,7 @@ export function App(): React.ReactElement {
     return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : SCORING_PREFERENCE;
   });
   const [compareId, setCompareId] = useState<string>(
-    INITIAL_APARTMENTS.find((a) => a.id === PARAMS.get('vs'))?.id ?? '',
+    INITIAL_CHOICES.find((a) => a.id === PARAMS.get('vs'))?.id ?? '',
   );
   const [walking, setWalking] = useState<boolean>(false);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('map');
@@ -188,12 +223,15 @@ export function App(): React.ReactElement {
   const customCampusRoutesRef = useRef<Record<string, RouteProfile>>({});
   customCampusRoutesRef.current = customCampusRoutes;
 
-  const campusDestination = useMemo(
-    () =>
-      destinations.find((d) => d.id === CAMPUS_DESTINATION_ID) ??
-      destinations[0],
-    [destinations],
-  );
+  const handleChangeCampus = useCallback((id: string) => {
+    // Routes still loading belong to the previous campus
+    campusControllersRef.current.forEach((ctrl) => ctrl.abort());
+    campusControllersRef.current.clear();
+    setCustomCampusRoutes({});
+    setCampusId(id);
+    setSelectedDestinationId(id);
+    saveCampus(id);
+  }, []);
 
   // Load the LiDAR street network: it drives slopes, routes and grades
   useEffect(() => {
@@ -229,7 +267,7 @@ export function App(): React.ReactElement {
   useEffect(() => {
     if (!campusDestination || networkStatus === 'loading') return;
 
-    const currentIds = new Set(apartments.map((a) => a.id));
+    const currentIds = new Set(mine.map((a) => a.id));
     campusControllersRef.current.forEach((ctrl, aptId) => {
       if (!currentIds.has(aptId)) {
         ctrl.abort();
@@ -237,7 +275,7 @@ export function App(): React.ReactElement {
       }
     });
 
-    const pendingCustom = apartments.filter(
+    const pendingCustom = mine.filter(
       (apt) =>
         !(network && routeOnNetwork(network, apt, campusDestination)) &&
         !customCampusRoutesRef.current[apt.id] &&
@@ -264,17 +302,17 @@ export function App(): React.ReactElement {
           }
         });
     }
-  }, [apartments, campusDestination, network, networkStatus]);
+  }, [mine, campusDestination, network, networkStatus]);
 
   // Compute Effort Summaries & campus peak grades for every apartment
-  const { effortByApartmentId, campusPeakByApartmentId } = useMemo(() => {
+  const mineScores = useMemo(() => {
     const effortMap: Record<string, ApartmentEffortSummary> = {};
     const peakMap: Record<string, number> = {};
     if (networkStatus === 'loading') {
       return { effortByApartmentId: effortMap, campusPeakByApartmentId: peakMap };
     }
 
-    for (const apt of apartments) {
+    for (const apt of mine) {
       const networkRoute =
         network && campusDestination ? routeOnNetwork(network, apt, campusDestination) : null;
       const resolvedCampusRoute = networkRoute ?? customCampusRoutes[apt.id];
@@ -296,7 +334,28 @@ export function App(): React.ReactElement {
       effortByApartmentId: effortMap,
       campusPeakByApartmentId: peakMap,
     };
-  }, [apartments, customCampusRoutes, campusDestination, destinations, slopes, network, networkStatus]);
+  }, [mine, customCampusRoutes, campusDestination, destinations, slopes, network, networkStatus]);
+
+  const buildingsNeeded = buildingsOpened || viewingsOpen;
+  const scoreBuilding = useCallback(
+    (b: Apartment) => {
+      const route = routeOnNetwork(network!, b, campusDestination);
+      if (!route) return null;
+      return {
+        effort: summarizeApartmentEffort(b, route, cachedSupermarkets(network!, b, destinations), slopes),
+        peak: route.peakGradePct,
+      };
+    },
+    [network, campusDestination, destinations, slopes],
+  );
+  const buildingScores = useBatched(BUILDINGS, buildingsNeeded && networkStatus === 'ready' ? scoreBuilding : null);
+  const { effortByApartmentId, campusPeakByApartmentId } = useMemo(() => {
+    const scored = Object.entries(buildingScores.values);
+    return {
+      effortByApartmentId: { ...mineScores.effortByApartmentId, ...Object.fromEntries(scored.map(([id, s]) => [id, s.effort])) },
+      campusPeakByApartmentId: { ...mineScores.campusPeakByApartmentId, ...Object.fromEntries(scored.map(([id, s]) => [id, s.peak])) },
+    };
+  }, [mineScores, buildingScores.values]);
 
   const activeApartment = useMemo(
     () => apartments.find((a) => a.id === selectedApartmentId) ?? apartments[0] ?? null,
@@ -348,7 +407,7 @@ export function App(): React.ReactElement {
     }
 
     if (
-      resolvedDestination.id === CAMPUS_DESTINATION_ID &&
+      resolvedDestination.id === campusDestination.id &&
       customCampusRoutes[activeApartment.id]
     ) {
       setActiveRoute(customCampusRoutes[activeApartment.id]);
@@ -405,6 +464,8 @@ export function App(): React.ReactElement {
     put('apt', activeApartment && !activeApartment.isCustom ? activeApartment.id : '');
     const pin = selectedDestinationId === 'custom-pin' ? customDestination : null;
     put('dest', selectedDestinationId);
+    put('campus', campusId);
+    put('list', showingBuildings ? 'buildings' : '');
     put('dlat', pin ? pin.lat.toFixed(6) : '');
     put('dlng', pin ? pin.lng.toFixed(6) : '');
     put('dname', pin && pin.shortName !== 'Custom Pin' ? pin.shortName : '');
@@ -412,9 +473,10 @@ export function App(): React.ReactElement {
     put('pref', preference === SCORING_PREFERENCE ? '' : String(Math.round(preference * 100)));
     put('vs', compareApartment && !compareApartment.isCustom ? compareApartment.id : '');
     window.history.replaceState({}, '', url.toString());
-  }, [activeApartment, selectedDestinationId, customDestination, direction, preference, compareApartment]);
+  }, [activeApartment, selectedDestinationId, campusId, showingBuildings, customDestination, direction, preference, compareApartment]);
 
   const handleSelectApartment = useCallback((id: string) => {
+    setList(isBuildingId(id) ? 'buildings' : 'mine');
     setSelectedApartmentId(id);
     setMobilePanel((p) => (p === 'list' ? 'route' : p));
   }, []);
@@ -434,17 +496,45 @@ export function App(): React.ReactElement {
     setSelectedDestinationId('custom-pin');
   }, []);
 
-  const childcareByApartmentId = useMemo(() => {
+  const mineChildcare = useMemo(() => {
     const out: Record<string, ChildcareNear[]> = {};
-    if (network && childcare.data) for (const a of apartments) out[a.id] = childcareNear(childcare.data, network, a);
+    if (network && childcare.data) for (const a of mine) out[a.id] = childcareNear(childcare.data, network, a);
     return out;
-  }, [apartments, network, childcare.data]);
+  }, [mine, network, childcare.data]);
+  const childcareOfBuilding = useCallback(
+    (b: Apartment) => childcareNear(childcare.data!, network!, b),
+    [network, childcare.data],
+  );
+  const buildingChildcare = useBatched(BUILDINGS, buildingScores.done === BUILDINGS.length && network && childcare.data ? childcareOfBuilding : null);
+  const childcareByApartmentId = useMemo(
+    () => ({ ...mineChildcare, ...buildingChildcare.values }),
+    [mineChildcare, buildingChildcare.values],
+  );
+
+  /** The user's own listings in each building */
+  const listingsByBuilding = useMemo(() => {
+    const out: Record<string, Apartment[]> = {};
+    for (const a of mine) {
+      const b = buildingFor(a);
+      if (b) (out[b.id] ??= []).push(a);
+    }
+    return out;
+  }, [mine]);
+  const handleChangeList = (next: ListSource) => {
+    // Stay at the same place when it is in both lists
+    const match =
+      activeApartment && (next === 'buildings' ? buildingFor(activeApartment) : listingsByBuilding[activeApartment.id]?.[0]);
+    setList(next);
+    setCompareId('');
+    if (match) setSelectedApartmentId(match.id);
+    else setSelectedApartmentId((next === 'buildings' ? BUILDINGS : mine)[0]?.id ?? '');
+  };
 
   const handleChildcareRoute = useCallback(
     (apartmentId: string, c: ChildcareNear) => {
       setSelectedApartmentId(apartmentId);
       handleSetDestinationAt(c.lng, c.lat, c.name);
-      const home = apartmentsRef.current.find((a) => a.id === apartmentId);
+      const home = everythingRef.current.find((a) => a.id === apartmentId);
       setShowPoints([...(home ? [[home.lng, home.lat] as [number, number]] : []), [c.lng, c.lat]]);
       setMobilePanel('route');
     },
@@ -478,13 +568,16 @@ export function App(): React.ReactElement {
     });
   }, []);
 
-  const apartmentsRef = useRef(apartments);
-  apartmentsRef.current = apartments;
+  const everythingRef = useRef(everything);
+  everythingRef.current = everything;
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
   const handleAddCustomApartments = useCallback((incoming: Apartment[]) => {
-    const merged = mergeApartments(apartmentsRef.current, incoming);
+    const merged = mergeApartments(mineRef.current, incoming);
     // Coordinates may have changed, so work these routes out again
     setCustomCampusRoutes({});
-    setApartments(merged.apartments);
+    setMine(merged.apartments);
+    setList('mine');
     return merged;
   }, []);
 
@@ -519,9 +612,15 @@ export function App(): React.ReactElement {
     setShowFlood(on);
     if (on) handleShowBikes(false);
   };
+  const mineFlood = useMemo<FloodResults>(
+    () => (flood.data ? Object.fromEntries(mine.map((a) => [a.id, floodAt(a, flood.data!)])) : {}),
+    [flood.data, mine],
+  );
+  const floodOfBuilding = useCallback((b: Apartment) => floodAt(b, flood.data!), [flood.data]);
+  const buildingFlood = useBatched(BUILDINGS, buildingsNeeded && flood.data ? floodOfBuilding : null);
   const floodResults = useMemo<FloodResults>(
-    () => (flood.data ? Object.fromEntries(apartments.map((a) => [a.id, floodAt(a, flood.data!)])) : {}),
-    [flood.data, apartments],
+    () => ({ ...mineFlood, ...buildingFlood.values }),
+    [mineFlood, buildingFlood.values],
   );
 
   const places = usePlaces(network, activeApartment);
@@ -564,7 +663,8 @@ export function App(): React.ReactElement {
           portalLabel: 'Map Pin',
           isCustom: true,
         };
-        setApartments((prev) => [...prev, customApt]);
+        setMine((prev) => [...prev, customApt]);
+        setList('mine');
         setSelectedApartmentId(id);
         setPinDropMode('none');
         return;
@@ -591,14 +691,14 @@ export function App(): React.ReactElement {
   );
 
   const handleExportCsv = useCallback(() => {
-    const csv = exportComparisonCsv(exportRows, publicMode);
+    const csv = exportComparisonCsv(exportRows, publicMode, campusDestination.shortName);
     const suffix = publicMode ? 'public' : 'full';
     downloadTextFile(
       `auckland-cbd-apartments-${suffix}.csv`,
       csv,
       'text/csv;charset=utf-8;',
     );
-  }, [exportRows, publicMode]);
+  }, [exportRows, publicMode, campusDestination]);
 
   const handleExportJson = useCallback(() => {
     const json = exportComparisonJson(exportRows, publicMode);
@@ -621,6 +721,15 @@ export function App(): React.ReactElement {
         apartments={apartments}
         effortByApartmentId={effortByApartmentId}
         campusPeakByApartmentId={campusPeakByApartmentId}
+        list={list}
+        myCount={mine.length}
+        buildingCount={BUILDINGS.length}
+        onChangeList={handleChangeList}
+        scored={showingBuildings && networkStatus === 'ready' ? buildingScores.done : null}
+        listingsByBuilding={listingsByBuilding}
+        startedCount={everything.filter((a) => isStarted(viewings.viewings[a.id])).length}
+        campus={campusDestination}
+        onChangeCampus={handleChangeCampus}
         selectedApartmentId={activeApartment?.id ?? ''}
         publicMode={publicMode}
         pinDropMode={pinDropMode}
@@ -793,6 +902,7 @@ export function App(): React.ReactElement {
         <ElevationProfilePanel
           apartment={activeApartment}
           effort={activeEffort}
+          campus={campusDestination}
           destinations={destinations}
           customDestination={customDestination}
           selectedDestinationId={selectedDestinationId}
@@ -844,10 +954,11 @@ export function App(): React.ReactElement {
 
       <ViewingsModal
         open={viewingsOpen && !publicMode}
-        apartments={apartments}
+        apartments={everything}
         effortByApartmentId={effortByApartmentId}
         childcareByApartmentId={childcareByApartmentId}
         floodResults={floodResults}
+        campusName={campusDestination.shortName}
         state={viewings}
         onClose={() => setViewingsOpen(false)}
         onSelectApartment={handleSelectApartment}
@@ -861,6 +972,7 @@ export function App(): React.ReactElement {
         campusPeakByApartmentId={campusPeakByApartmentId}
         childcareByApartmentId={childcareByApartmentId}
         floodResults={floodResults}
+        campusName={campusDestination.shortName}
         destinations={destinations}
         selectedApartmentId={activeApartment?.id ?? ''}
         publicMode={publicMode}

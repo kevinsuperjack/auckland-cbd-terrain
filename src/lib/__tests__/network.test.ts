@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import apartments from '../../data/apartments.json';
+import apartments from './fixtures/apartments.json';
 import destinations from '../../data/destinations.json';
 import {
   buildNetwork,

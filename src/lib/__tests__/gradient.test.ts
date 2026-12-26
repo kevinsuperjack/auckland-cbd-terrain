@@ -16,7 +16,7 @@ function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
   return {
     id: 'test-apt',
     name: 'Test Apartments',
-    address: '430 Queen Street',
+    address: '1 Example Street',
     lat: -36.855,
     lng: 174.7635,
     layout: '1 Bed + Study',

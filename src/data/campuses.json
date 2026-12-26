@@ -1,0 +1,200 @@
+[
+  {
+    "group": "university",
+    "id": "uoa-city",
+    "name": "University of Auckland, City Campus",
+    "shortName": "UoA City",
+    "address": "22 Princes Street",
+    "category": "campus",
+    "lat": -36.85028,
+    "lng": 174.76936,
+    "source": "https://www.auckland.ac.nz/en/on-campus/our-campuses/getting-around.html"
+  },
+  {
+    "group": "university",
+    "id": "uoa-engineering",
+    "name": "University of Auckland, Engineering",
+    "shortName": "UoA Engineering",
+    "address": "20 Symonds Street",
+    "category": "campus",
+    "lat": -36.853196,
+    "lng": 174.769535,
+    "source": "https://www.auckland.ac.nz/en/engineering/about-the-faculty/our-faculty/location-and-campuses.html"
+  },
+  {
+    "group": "university",
+    "id": "uoa-business",
+    "name": "University of Auckland, Business School",
+    "shortName": "UoA Business",
+    "address": "12 Grafton Road",
+    "category": "campus",
+    "lat": -36.853105,
+    "lng": 174.771291,
+    "source": "https://www.auckland.ac.nz/en/business/about-business-school/our-faculty/maps-and-location.html"
+  },
+  {
+    "group": "university",
+    "id": "uoa-grafton",
+    "name": "University of Auckland, Grafton Campus",
+    "shortName": "UoA Grafton",
+    "address": "85 Park Road",
+    "category": "campus",
+    "lat": -36.861638,
+    "lng": 174.770025,
+    "source": "https://www.auckland.ac.nz/en/on-campus/our-campuses/getting-around.html"
+  },
+  {
+    "group": "university",
+    "id": "aut-city",
+    "name": "AUT, City Campus",
+    "shortName": "AUT City",
+    "address": "55 Wellesley Street East",
+    "category": "campus",
+    "lat": -36.853241,
+    "lng": 174.766468,
+    "source": "https://aut.ac.nz/about/campuses-and-locations/city-campus"
+  },
+  {
+    "group": "university",
+    "id": "otago-auckland",
+    "name": "University of Otago, Auckland Centre",
+    "shortName": "Otago Uni Auckland",
+    "address": "385 Queen Street",
+    "category": "campus",
+    "lat": -36.855957,
+    "lng": 174.761737,
+    "source": "https://otago.ac.nz/auckland-centre/contacts"
+  },
+  {
+    "group": "university",
+    "id": "vuw-auckland",
+    "name": "Victoria University of Wellington, Auckland",
+    "shortName": "VUW Auckland",
+    "address": "50 Kitchener Street",
+    "category": "campus",
+    "lat": -36.848306,
+    "lng": 174.767773,
+    "source": "https://wgtn.ac.nz/about/campuses-facilities/campuses/auckland"
+  },
+  {
+    "group": "college",
+    "id": "future-skills-academy",
+    "name": "Otago Polytechnic and Future Skills Academy",
+    "shortName": "350 Queen St",
+    "address": "350 Queen Street",
+    "category": "campus",
+    "lat": -36.8520034,
+    "lng": 174.7644089,
+    "source": "https://auckland.op.ac.nz/about/our-campus/"
+  },
+  {
+    "group": "college",
+    "id": "aspire2",
+    "name": "Aspire2 International",
+    "shortName": "Aspire2",
+    "address": "62 Victoria Street West",
+    "category": "campus",
+    "lat": -36.848603,
+    "lng": 174.762897,
+    "source": "http://www.aspire2international.ac.nz/"
+  },
+  {
+    "group": "college",
+    "id": "atmc",
+    "name": "ATMC New Zealand",
+    "shortName": "ATMC",
+    "address": "161 Hobson Street",
+    "category": "campus",
+    "lat": -36.85126,
+    "lng": 174.759895,
+    "source": "https://atmc.ac.nz/"
+  },
+  {
+    "group": "college",
+    "id": "eit-auckland",
+    "name": "EIT Auckland",
+    "shortName": "EIT Auckland",
+    "address": "238 Queen Street",
+    "category": "campus",
+    "lat": -36.84968,
+    "lng": 174.765308,
+    "source": "https://www.eit.ac.nz/campus/auckland/"
+  },
+  {
+    "group": "college",
+    "id": "icl",
+    "name": "ICL Graduate Business School",
+    "shortName": "ICL",
+    "address": "10-14 Lorne Street",
+    "category": "campus",
+    "lat": -36.849996,
+    "lng": 174.7659,
+    "source": "https://www.nzqa.govt.nz/providers/details.do?providerId=754840001"
+  },
+  {
+    "group": "college",
+    "id": "media-design-school",
+    "name": "Media Design School",
+    "shortName": "Media Design School",
+    "address": "10 Madden Street",
+    "category": "campus",
+    "lat": -36.842414,
+    "lng": 174.756899,
+    "source": "https://www.mediadesignschool.com/contact"
+  },
+  {
+    "group": "college",
+    "id": "nz-school-of-tourism",
+    "name": "New Zealand School of Tourism",
+    "shortName": "School of Tourism",
+    "address": "360 Queen Street",
+    "category": "campus",
+    "lat": -36.852778,
+    "lng": 174.763878,
+    "source": "https://nzschooloftourism.co.nz/campuses/auckland-city-campus"
+  },
+  {
+    "group": "college",
+    "id": "nzma-central",
+    "name": "NZMA Auckland Central",
+    "shortName": "NZMA",
+    "address": "100 Symonds Street",
+    "category": "campus",
+    "lat": -36.857525,
+    "lng": 174.765444,
+    "source": "https://nzma.ac.nz/our-campuses/auckland-central-campus"
+  },
+  {
+    "group": "college",
+    "id": "uoa-international-college",
+    "name": "University of Auckland International College",
+    "shortName": "UoA Intl College",
+    "address": "345 Queen Street",
+    "category": "campus",
+    "lat": -36.854587,
+    "lng": 174.762644,
+    "source": "https://www.internationalcollege.ac.nz/contact/"
+  },
+  {
+    "group": "college",
+    "id": "whitecliffe",
+    "name": "Whitecliffe",
+    "shortName": "Whitecliffe",
+    "address": "67 Symonds Street",
+    "category": "campus",
+    "lat": -36.856569,
+    "lng": 174.764543,
+    "source": "https://whitecliffe.ac.nz/contact"
+  },
+  {
+    "group": "college",
+    "id": "yoobee-city",
+    "name": "Yoobee, City Road Campus",
+    "shortName": "Yoobee",
+    "address": "3 City Road",
+    "category": "campus",
+    "lat": -36.856983,
+    "lng": 174.764397,
+    "source": "https://www.yoobee.ac.nz/campuses/auckland"
+  }
+]

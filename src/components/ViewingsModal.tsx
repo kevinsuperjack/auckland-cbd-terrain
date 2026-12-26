@@ -23,11 +23,12 @@ export const ViewingsModal: React.FC<{
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
   floodResults: FloodResults;
+  campusName: string;
   state: ViewingsState;
   onClose: () => void;
   onSelectApartment: (id: string) => void;
   onDownload: (filename: string, content: string, type: string) => void;
-}> = ({ open, apartments, effortByApartmentId, childcareByApartmentId, floodResults, state, onClose, onSelectApartment, onDownload }) => {
+}> = ({ open, apartments, effortByApartmentId, childcareByApartmentId, floodResults, campusName, state, onClose, onSelectApartment, onDownload }) => {
   const sheet = useRef<HTMLDivElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState('');
@@ -154,7 +155,7 @@ export const ViewingsModal: React.FC<{
                 }} />
                 <Row label="Walk grade" columns={columns} cell={({ apt }) => {
                   const e = effortByApartmentId[apt.id];
-                  return e ? `${e.grade}, ${Math.max(1, Math.round(e.walkToCampusDurationSec / 60))} min to 350 Queen St` : 'Not known';
+                  return e ? `${e.grade}, ${Math.max(1, Math.round(e.walkToCampusDurationSec / 60))} min to ${campusName}` : 'Not known';
                 }} />
                 <Row label="Nearest childcare" columns={columns} cell={({ apt }) => {
                   const c = childcareByApartmentId[apt.id]?.[0];

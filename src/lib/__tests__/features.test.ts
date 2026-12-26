@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import apartments from '../../data/apartments.json';
+import apartments from './fixtures/apartments.json';
 import type { Apartment, ApartmentEffortSummary } from '../../types';
 import { exportComparisonCsv, exportComparisonJson, parseApartmentsCsv } from '../csv';
 import { isInAuckland } from '../geocoding';
 import { mergeApartments } from '../importMerge';
-import { buildNetwork, findPath, snapAddress, snapToNetwork, walkDistancesFrom, walkDistanceTo } from '../network';
+import { buildNetwork, findPath, routeOnNetwork, snapAddress, snapToNetwork, walkDistancesFrom, walkDistanceTo } from '../network';
+import { CAMPUSES, DEFAULT_CAMPUS_ID, initialCampusId } from '../campuses';
+import { apartments as privateApartments } from 'virtual:private-data';
+import { BUILDINGS, buildingFor } from '../buildings';
 import { areaRentFor, rentVerdict } from '../areaRent';
 import { childcareNear, parseChildcare } from '../childcare';
 import { cleanViewings, compareViewings, EMPTY_VIEWING, mergeViewings, type Viewing } from '../viewings';
@@ -273,5 +276,68 @@ describe('listing checks', () => {
     expect(fresh.listingGone).toBeUndefined();
     const same = mergeApartments([checked], [{ ...checked, listingCheckedOn: undefined, listingGone: undefined }]).apartments[0];
     expect(same.listingCheckedOn).toBe('2026-12-26');
+  });
+});
+
+describe('campuses', () => {
+  it('has a step-free route to every campus from every apartment', () => {
+    expect(new Set(CAMPUSES.map((c) => c.id)).size).toBe(CAMPUSES.length);
+    for (const c of CAMPUSES) {
+      const at = snapAddress(net, c);
+      expect(at, c.name).not.toBeNull();
+      expect(at!.offsetM, c.name).toBeLessThan(60);
+      const missing = all.filter((a) => !routeOnNetwork(net, a, c));
+      expect(missing.map((a) => a.name), c.name).toEqual([]);
+    }
+  }, 120_000);
+
+  it('opens with the campus in the link, then the saved one, then the default', () => {
+    const p = (q: string) => new URLSearchParams(q);
+    expect(initialCampusId(p('campus=aut-city&dest=myers-park'), 'uoa-city')).toBe('aut-city');
+    expect(initialCampusId(p('dest=future-skills-academy'), 'uoa-city')).toBe('future-skills-academy');
+    expect(initialCampusId(p('dest=myers-park'), 'uoa-city')).toBe('uoa-city');
+    expect(initialCampusId(p('campus=nonsense'), 'gone')).toBe(DEFAULT_CAMPUS_ID);
+  });
+
+  it('uses a real campus as the default', () => {
+    expect(CAMPUSES.some((c) => c.id === DEFAULT_CAMPUS_ID)).toBe(true);
+  });
+
+  it('names the chosen campus in the exported file', () => {
+    expect(exportComparisonCsv([], true, 'AUT City').split('\n')[0]).toContain('Walk to AUT City (m)');
+  });
+});
+
+describe('buildings', () => {
+  it('has unique buildings inside the map, each with a step-free route to every campus', () => {
+    expect(BUILDINGS).toHaveLength(194);
+    expect(new Set(BUILDINGS.map((b) => b.id)).size).toBe(194);
+    const near = CAMPUSES.find((c) => c.id === 'uoa-city')!;
+    expect(BUILDINGS.filter((b) => !routeOnNetwork(net, b, near)).map((b) => b.address)).toEqual([]);
+    // Any one start reaching every campus means all of them do, because the streets are one connected network
+    expect(CAMPUSES.filter((c) => !routeOnNetwork(net, BUILDINGS[0], c))).toEqual([]);
+  }, 30_000);
+
+  it('finds the building by street number, by number range, and by a close number on the same street', () => {
+    const b = (address: string) => BUILDINGS.find((x) => x.address === address)!;
+    const at = (x: Apartment, address: string) => buildingFor({ lng: x.lng, lat: x.lat, address })?.address;
+    expect(at(b('369 Queen Street'), 'Apt 5, 369 Queen St')).toBe('369 Queen Street');
+    expect(at(b('106 Vincent Street'), '104-106 Vincent Street')).toBe('106 Vincent Street');
+    expect(at(b('33 Mount Street'), '31 Mount Street')).toBe('33 Mount Street');
+  });
+
+  it('does not match another street next door, or the same address far away', () => {
+    const b = BUILDINGS.find((x) => x.address === '369 Queen Street')!;
+    expect(buildingFor({ lng: b.lng, lat: b.lat, address: '369 Elsewhere Road' })).toBeNull();
+    expect(buildingFor({ lng: b.lng + 0.01, lat: b.lat, address: '369 Queen Street' })).toBeNull();
+    expect(buildingFor({ lng: b.lng, lat: b.lat, address: 'Dropped pin' })).toBeNull();
+  });
+});
+
+describe.runIf(privateApartments.length > 0)('your own listings', () => {
+  it('all have a step-free route and an area rent', () => {
+    const campus = CAMPUSES.find((c) => c.id === DEFAULT_CAMPUS_ID)!;
+    const broken = privateApartments.filter((a) => !routeOnNetwork(net, a, campus) || !areaRentFor(a));
+    expect(broken.map((a) => a.name)).toEqual([]);
   });
 });

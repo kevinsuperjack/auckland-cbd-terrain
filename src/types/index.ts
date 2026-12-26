@@ -5,6 +5,8 @@ export type DestinationCategory = 'campus' | 'supermarket' | 'park' | 'transit' 
 export type GuardrailStatus = 'PASS' | 'OVER_CAP' | 'UNKNOWN';
 export type SortKey = 'effort' | 'peakGrade' | 'walkTime' | 'rent';
 export type FilterPreset = 'all' | 'flatGentle' | 'withinCap' | 'topPicks';
+/** The user's own listings, or every apartment building in the city centre */
+export type ListSource = 'mine' | 'buildings';
 export type PinDropMode = 'none' | 'apartment' | 'destination';
 
 export interface Apartment {
@@ -25,14 +27,16 @@ export interface Apartment {
   activeUnitRef: string;      // Private sheet reference
   privateNotes: string;       // Personal action notes (hidden in public/agency mode)
   portalLabel: string;
-  moveInDate?: string;        // e.g. "Wed, 20 Jan 2027"
-  agentContact?: string;      // e.g. "Lisa Hui (Ray White) · 021 195 8175"
+  moveInDate?: string;        // e.g. "Mon, 1 Mar 2027"
+  agentContact?: string;      // e.g. "Sam Example (Example Realty) · 000 000 0000"
   viewingUrl?: string;        // Direct viewing booking portal URL
   listingUrl?: string;        // Live listing URL
   otherUnits?: { label: string; url: string }[]; // More units advertised in the same building
   listingCheckedOn?: string;  // Day the listing was last opened, e.g. "2026-12-26"
   listingGone?: boolean;      // Nothing suitable was advertised on that day
   isCustom?: boolean;
+  /** Set on entries from the building list, which describe a whole building and not a unit for rent */
+  building?: { units: number; otherAddresses: string; likely: boolean; shortStay: boolean };
 }
 
 export interface Destination {
@@ -93,7 +97,7 @@ export interface ApartmentEffortSummary {
   immediate150mMaxPct: number;
   immediate150mP90Pct: number;
   hasStreetCoverage: boolean;      // false when no CBD street segments exist within 150m
-  returnHomeAscentM: number;       // Climb on 350 Queen St -> Apartment
+  returnHomeAscentM: number;       // Climb on campus -> apartment
   returnHomePeakPct: number;
   steepDistanceOver6PctM: number;
   steepDistanceOver10PctM: number;

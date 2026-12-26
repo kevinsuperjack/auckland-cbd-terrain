@@ -5,9 +5,9 @@ import { getRouteProfile, resampleLineString } from '../routing';
 
 function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
   return {
-    id: 'volt-apartments',
-    name: 'Volt Apartments',
-    address: '430 Queen Street',
+    id: 'example-apartments',
+    name: 'Example Apartments',
+    address: '1 Example Street',
     lat: -36.8556,
     lng: 174.7634,
     layout: '1 Bed',
@@ -28,10 +28,10 @@ function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
 
 function makeDestination(overrides: Partial<Destination> = {}): Destination {
   return {
-    id: 'future-skills-academy',
-    name: 'Future Skills Academy',
-    shortName: '350 Queen St',
-    address: '350 Queen Street',
+    id: 'example-campus',
+    name: 'Example Campus',
+    shortName: 'Example Campus',
+    address: '9 Example Street',
     category: 'campus',
     lat: -36.8524,
     lng: 174.7642,
@@ -74,8 +74,8 @@ describe('routing', () => {
 
   describe('getRouteProfile', () => {
     it('returns cached route immediately without network calls for non-custom apartments & destinations', async () => {
-      const apt = makeApartment({ id: 'volt-apartments', isCustom: false });
-      const dest = makeDestination({ id: 'future-skills-academy', category: 'campus' });
+      const apt = makeApartment({ id: 'example-apartments', isCustom: false });
+      const dest = makeDestination({ id: 'example-campus', category: 'campus' });
       const cachedProfile: RouteProfile = {
         apartmentId: apt.id,
         destinationId: dest.id,
@@ -116,7 +116,7 @@ describe('routing', () => {
       };
 
       const cachedRoutes: CachedRoutesMap = {
-        'volt-apartments::future-skills-academy': cachedProfile,
+        'example-apartments::example-campus': cachedProfile,
       };
 
       const fetchMock = vi.fn();
@@ -231,7 +231,7 @@ describe('routing', () => {
         lat: -36.8532,
       });
       const dest = makeDestination({
-        id: 'future-skills-academy',
+        id: 'example-campus',
         category: 'campus',
         lng: 174.7642,
         lat: -36.8524,

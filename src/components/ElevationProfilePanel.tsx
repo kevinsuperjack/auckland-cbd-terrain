@@ -24,6 +24,7 @@ import { getDirectionalProfile, getSlopeColor, SLOPE_BANDS } from '../lib/gradie
 interface ElevationProfilePanelProps {
   apartment: Apartment | null;
   effort: ApartmentEffortSummary | null;
+  campus: Destination;
   destinations: Destination[];
   customDestination: Destination | null;
   selectedDestinationId: string;
@@ -54,7 +55,6 @@ const GRADE_PILL_CLASSES: Record<EffortGrade, string> = {
 };
 
 const PRESET_TABS: Array<{ id: string; label: string }> = [
-  { id: 'future-skills-academy', label: '350 Queen St' },
   { id: 'nearest-supermarket', label: 'Nearest Supermarket' },
   { id: 'myers-park', label: 'Myers Park' },
   { id: 'victoria-park', label: 'Victoria Park' },
@@ -65,6 +65,7 @@ const PRESET_TABS: Array<{ id: string; label: string }> = [
 export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
   apartment,
   effort,
+  campus,
   customDestination,
   selectedDestinationId,
   resolvedDestination,
@@ -294,7 +295,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
           {/* Destination Tabs & Direction Toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1">
-              {PRESET_TABS.map((tab) => {
+              {[{ id: campus.id, label: campus.shortName }, ...PRESET_TABS].map((tab) => {
                 const isActive = selectedDestinationId === tab.id;
                 const displayLabel =
                   tab.id === 'nearest-supermarket' &&

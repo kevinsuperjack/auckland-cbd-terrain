@@ -45,6 +45,11 @@ export function areaRentFor(apt: { lng: number; lat: number; layout: string }): 
   return { area: area.name, bedrooms, period: quarterLabel(quarter), bonds, median, low, high, small: bonds < 12 };
 }
 
+/** Rents for each apartment size in the small area around a place. */
+export function areaRentsAt(place: { lng: number; lat: number }): AreaRent[] {
+  return [1, 2, 3].flatMap((beds) => areaRentFor({ ...place, layout: `${beds} Bed` }) ?? []);
+}
+
 export function rentVerdict(weekly: number, rent: AreaRent): RentVerdict {
   return weekly < rent.low ? 'below' : weekly > rent.high ? 'above' : 'typical';
 }

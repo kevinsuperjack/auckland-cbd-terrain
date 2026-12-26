@@ -443,9 +443,10 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     );
     for (const marker of markers) {
       const at = map.project(marker.getLngLat());
+      const size = Number(marker.getElement().dataset.size);
       const clash = (dx: number, dy: number) =>
-        badges.some((p) => Math.hypot(p.x - at.x - dx, p.y - at.y - dy) < 34);
-      const [dx, dy] = [[0, 0], [-34, 0], [34, 0], [0, -36], [0, 36]].find(([x, y]) => !clash(x, y)) ?? [0, 0];
+        badges.some((p) => Math.hypot(p.x - at.x - dx, p.y - at.y - dy) < size);
+      const [dx, dy] = [[0, 0], [-size, 0], [size, 0], [0, -size - 2], [0, size + 2]].find(([x, y]) => !clash(x, y)) ?? [0, 0];
       const pos = { x: at.x + dx, y: at.y + dy };
       const crowded =
         names.some((p) => Math.abs(p.x - pos.x) < 120 && Math.abs(p.y - pos.y) < 24) ||
@@ -544,7 +545,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
             tileSize: 256,
             maxzoom: 16,
             attribution:
-              'Elevation: <a href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data">Sourced from LINZ. CC BY 4.0</a> | Streets © OpenStreetMap contributors, Overture Maps',
+              'Elevation and addresses: <a href="https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data">Sourced from LINZ. CC BY 4.0</a> | Streets © OpenStreetMap contributors, Overture Maps',
           });
           map.addSource('relief-dem', {
             type: 'raster-dem',
@@ -1295,7 +1296,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
       pill.style.transform = isSelected ? 'scale(1.18)' : 'scale(1)';
       pill.style.transition = 'transform 150ms ease, box-shadow 150ms ease';
       pill.className =
-        'flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold tracking-tight';
+        `flex ${apt.building && !isSelected ? 'h-6 w-6' : 'h-8 w-8'} items-center justify-center rounded-full text-xs font-extrabold tracking-tight`;
       pill.textContent = effort ? effort.grade : '…';
 
       const label = document.createElement('div');
@@ -1303,6 +1304,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
         ? 'mt-1 max-w-[140px] truncate rounded bg-slate-950/95 px-1.5 py-0.5 text-xs font-semibold text-white ring-1 ring-sky-400/70 shadow'
         : 'mt-1 max-w-[120px] truncate rounded bg-slate-900/85 px-1.5 py-0.5 text-xs font-medium text-slate-100 opacity-90 group-hover:opacity-100 shadow';
       label.dataset.label = '';
+      el.dataset.size = apt.building ? '26' : '34'; // the building list is five times as long, so its badges are smaller
       el.dataset.selected = String(isSelected);
       label.textContent = apt.name.replace(/\s*\(Reference.*\)$/i, '');
 

@@ -1,15 +1,5 @@
 [
   {
-    "id": "future-skills-academy",
-    "name": "Future Skills Academy",
-    "shortName": "350 Queen St",
-    "address": "350 Queen Street",
-    "category": "campus",
-    "lat": -36.8520034,
-    "lng": 174.7644089,
-    "isPrimary": true
-  },
-  {
     "id": "woolworths-victoria-st",
     "name": "Woolworths Auckland City",
     "shortName": "Woolworths Vic St",

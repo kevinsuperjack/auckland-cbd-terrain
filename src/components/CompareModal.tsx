@@ -31,6 +31,7 @@ interface CompareModalProps {
   campusPeakByApartmentId: Record<string, number>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
   floodResults: FloodResults;
+  campusName: string;
   destinations: Destination[];
   selectedApartmentId: string;
   publicMode: boolean;
@@ -68,7 +69,7 @@ const COLUMNS: { id: CompareColumn; label: string; isPrivate?: boolean }[] = [
   { id: 'name', label: 'Apartment' },
   { id: 'effort', label: 'Effort Score' },
   { id: 'immediate150m', label: 'Immediate 150m' },
-  { id: 'walkCampus', label: 'Walk 350 Queen' },
+  { id: 'walkCampus', label: 'Walk to campus' },
   { id: 'returnClimb', label: 'Return Climb' },
   { id: 'peakGrade', label: 'Peak Grade' },
   { id: 'steep6', label: 'Steep >6%' },
@@ -88,6 +89,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   campusPeakByApartmentId,
   childcareByApartmentId,
   floodResults,
+  campusName,
   destinations,
   selectedApartmentId,
   publicMode,
@@ -96,16 +98,26 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   onExportCsv,
   onExportJson,
 }) => {
+  // A building has no rent, budget or bedroom count of its own
+  const buildings = Boolean(apartments[0]?.building);
+  const hidePrivate = publicMode || buildings;
+  const hasPhp = apartments.some((a) => a.monthlyRentPhp > 0);
+  const columns = COLUMNS.filter(
+    (c) =>
+      !(hidePrivate && c.isPrivate) &&
+      !(buildings && (c.id === 'weeklyRent' || c.id === 'areaRent')) &&
+      !(c.id === 'monthlyPhp' && !hasPhp),
+  );
   const [sortCol, setSortCol] = useState<CompareColumn>('effort');
   const [sortAsc, setSortAsc] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (publicMode && (sortCol === 'guardrail' || sortCol === 'monthlyPhp')) {
+    if (!columns.some((c) => c.id === sortCol)) {
       setSortCol('effort');
       setSortAsc(false);
     }
-  }, [publicMode, sortCol]);
+  }, [hidePrivate, buildings, sortCol]);
 
   useDialog(open, sheetRef, onClose);
 
@@ -203,7 +215,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
           <div>
             <h2 className="text-base font-bold text-white">
-              Apartment Terrain &amp; Commute Comparison ({apartments.length})
+              {buildings ? 'Building' : 'Apartment'} Terrain &amp; Commute Comparison ({apartments.length})
             </h2>
             <p className="text-xs text-slate-400">
               Click any column header to sort, or an apartment to focus that apartment in 3D.
@@ -254,7 +266,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-950/95 text-xs uppercase tracking-wider text-slate-400">
               <tr>
-                {COLUMNS.filter((c) => !publicMode || !c.isPrivate).map((c) => (
+                {columns.map((c) => (
                   <th
                     key={c.id}
                     scope="col"
@@ -266,7 +278,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       onClick={() => handleSort(c.id, c.id !== 'effort' && c.id !== 'guardrail')}
                       className="px-2 py-2 text-left font-bold uppercase tracking-wider hover:text-white"
                     >
-                      {c.label} {renderSortIcon(c.id)}
+                      {c.id === 'walkCampus' ? `Walk to ${campusName}` : c.label} {renderSortIcon(c.id)}
                     </button>
                   </th>
                 ))}
@@ -356,15 +368,18 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       {flood ? FLOOD_SHORT[flood.level] : '—'}
                     </td>
 
-                    <td className="px-3 py-3 font-mono font-semibold text-white">
-                      {apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}/wk` : 'N/A'}
-                    </td>
+                    {!buildings && (
+                      <>
+                        <td className="px-3 py-3 font-mono font-semibold text-white">
+                          {apt.weeklyRentNzd > 0 ? `$${apt.weeklyRentNzd}/wk` : 'N/A'}
+                        </td>
+                        <td className="px-3 py-3 font-mono text-slate-200">
+                          {areaRent ? `$${areaRent.median}` : '—'}
+                        </td>
+                      </>
+                    )}
 
-                    <td className="px-3 py-3 font-mono text-slate-200">
-                      {areaRent ? `$${areaRent.median}` : '—'}
-                    </td>
-
-                    {!publicMode && (
+                    {!hidePrivate && (
                       <>
                         <td className="px-3 py-3">
                           <span
@@ -379,11 +394,13 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                             {apt.guardrailStatus === 'OVER_CAP' ? 'OVER CAP' : apt.guardrailStatus}
                           </span>
                         </td>
+                        {hasPhp && (
                         <td className="px-3 py-3 font-mono text-slate-300">
                           {apt.monthlyRentPhp > 0
                             ? `₱${apt.monthlyRentPhp.toLocaleString()}`
                             : '—'}
                         </td>
+                        )}
                       </>
                     )}
                   </tr>

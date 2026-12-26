@@ -347,6 +347,11 @@ export function computeImmediateStreetStats(
   radiusM = 150,
 ): { maxPct: number; p90Pct: number; segmentCount: number } {
   const matchedSlopes: number[] = [];
+  // Cheap test first: most streets are nowhere near. A degree here is about 111 km north and 89 km east,
+  // so these divisors never rule out a point that is within the radius.
+  const maxLat = radiusM / 110_000;
+  const maxLng = radiusM / 85_000;
+  const far = (p: number[]) => Math.abs(p[1] - lat) > maxLat || Math.abs(p[0] - lng) > maxLng;
 
   for (const feature of slopes.features) {
     const coords = feature.geometry?.coordinates;
@@ -357,6 +362,7 @@ export function computeImmediateStreetStats(
     const start = coords[0];
     const end = coords[coords.length - 1];
     const mid: [number, number] = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+    if (far(start) && far(end) && far(mid)) continue;
 
     const dStart = haversineDistanceM(lng, lat, start[0], start[1]);
     const dEnd = haversineDistanceM(lng, lat, end[0], end[1]);
