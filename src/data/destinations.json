@@ -1,0 +1,75 @@
+[
+  {
+    "id": "future-skills-academy",
+    "name": "Future Skills Academy",
+    "shortName": "350 Queen St",
+    "address": "350 Queen Street",
+    "category": "campus",
+    "lat": -36.8520034,
+    "lng": 174.7644089,
+    "isPrimary": true
+  },
+  {
+    "id": "woolworths-victoria-st",
+    "name": "Woolworths Auckland City",
+    "shortName": "Woolworths Vic St",
+    "address": "Victoria Street West",
+    "category": "supermarket",
+    "lat": -36.8486588,
+    "lng": 174.7647089
+  },
+  {
+    "id": "woolworths-metro-albert",
+    "name": "Woolworths Metro Albert St",
+    "shortName": "Woolworths Albert",
+    "address": "Albert Street",
+    "category": "supermarket",
+    "lat": -36.8439036,
+    "lng": 174.7652319
+  },
+  {
+    "id": "new-world-metro-queen",
+    "name": "New World Metro Queen St",
+    "shortName": "New World Queen",
+    "address": "125 Queen Street",
+    "category": "supermarket",
+    "lat": -36.8464466,
+    "lng": 174.7657987
+  },
+  {
+    "id": "myers-park",
+    "name": "Myers Park",
+    "shortName": "Myers Park",
+    "address": "72 Greys Avenue",
+    "category": "park",
+    "lat": -36.8556014,
+    "lng": 174.7608433
+  },
+  {
+    "id": "victoria-park",
+    "name": "Victoria Park",
+    "shortName": "Victoria Park",
+    "address": "203-271 Victoria Street West",
+    "category": "park",
+    "lat": -36.8466384,
+    "lng": 174.7542925
+  },
+  {
+    "id": "albert-park",
+    "name": "Albert Park",
+    "shortName": "Albert Park",
+    "address": "33-43 Princes Street",
+    "category": "park",
+    "lat": -36.8504999,
+    "lng": 174.7675621
+  },
+  {
+    "id": "waitemata-britomart",
+    "name": "Waitematā / Britomart Hub",
+    "shortName": "Britomart",
+    "address": "8-10 Queen Street",
+    "category": "transit",
+    "lat": -36.8442043,
+    "lng": 174.7683715
+  }
+]

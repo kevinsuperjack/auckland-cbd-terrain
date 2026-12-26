@@ -5,7 +5,7 @@ dist/
 .env
 .env.*
 _backup_*/
-data/
+/data/
 directory.csv
 jan2027-live-listings-update.csv
 .netlify/
