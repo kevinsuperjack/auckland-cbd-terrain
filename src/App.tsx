@@ -35,6 +35,8 @@ import { exportComparisonCsv, exportComparisonJson } from './lib/csv';
 import { TerrainMap3D, TOOL_BUTTON } from './components/TerrainMap3D';
 import { PlacesBar, PlacesResults, usePlaces } from './components/PlacesPanel';
 import { BikePanel } from './components/BikePanel';
+import { FloodPanel, useFlood, type FloodResults } from './components/FloodPanel';
+import { floodAt } from './lib/flood';
 import { useChildcare } from './components/ChildcareList';
 import { useViewings } from './components/ViewingChecklist';
 import { ViewingsModal } from './components/ViewingsModal';
@@ -167,6 +169,8 @@ export function App(): React.ReactElement {
   const [viewingsOpen, setViewingsOpen] = useState(false);
   const viewings = useViewings();
   const childcare = useChildcare();
+  const flood = useFlood();
+  const [showFlood, setShowFlood] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(readSidebarOpen);
   const [selectedPlaceId, setSelectedPlaceId] = useState('');
   const [showVolcanoes, setShowVolcanoes] = useState(false);
@@ -508,8 +512,17 @@ export function App(): React.ReactElement {
   const handleShowBikes = (on: boolean) => {
     setShowBikes(on);
     setSelectedBikeLane('');
+    if (on) setShowFlood(false); // the two lists use the same space
     if (on && !bikeLanes) loadBikes();
   };
+  const handleShowFlood = (on: boolean) => {
+    setShowFlood(on);
+    if (on) handleShowBikes(false);
+  };
+  const floodResults = useMemo<FloodResults>(
+    () => (flood.data ? Object.fromEntries(apartments.map((a) => [a.id, floodAt(a, flood.data!)])) : {}),
+    [flood.data, apartments],
+  );
 
   const places = usePlaces(network, activeApartment);
   const selectedPlace = useMemo(
@@ -623,6 +636,15 @@ export function App(): React.ReactElement {
         childcare={{ byApartment: childcareByApartmentId, failed: childcare.failed || networkStatus === 'failed', retry: childcare.retry }}
         onChildcareRoute={handleChildcareRoute}
         viewings={viewings}
+        flood={{ results: floodResults, failed: flood.failed }}
+        onShowFlood={(id) => {
+          setSelectedApartmentId(id);
+          handleShowFlood(true);
+          handleSelectPlace('');
+          handleSelectVolcano('');
+          places.clear();
+          setMobilePanel('map');
+        }}
         onOpenViewings={() => setViewingsOpen(true)}
       />
       </div>
@@ -667,6 +689,7 @@ export function App(): React.ReactElement {
             selectedVolcanoId={selectedVolcanoId}
             onSelectVolcano={handleSelectVolcano}
             bikeLanes={showBikes ? bikeLanes : null}
+            flood={showFlood ? flood.data : null}
             selectedBikeLane={selectedBikeLane}
             toolbarStart={
               !sidebarOpen && (
@@ -695,6 +718,12 @@ export function App(): React.ReactElement {
                   handleSelectPlace('');
                   places.clear(); // the two lists use the same space
                 }}
+                floodOn={showFlood}
+                onToggleFlood={() => {
+                  handleShowFlood(!showFlood);
+                  handleSelectPlace('');
+                  places.clear();
+                }}
                 onInteract={() => handleSelectPlace('')}
               />
             }
@@ -709,6 +738,18 @@ export function App(): React.ReactElement {
                     selected={selectedBikeLane}
                     onSelect={setSelectedBikeLane}
                     onClose={() => handleShowBikes(false)}
+                  />
+                )}
+                {showFlood && !places.active && !selectedPlace && !selectedVolcano && (
+                  <FloodPanel
+                    apartments={apartments}
+                    results={floodResults}
+                    ready={flood.data !== null}
+                    failed={flood.failed}
+                    onRetry={flood.retry}
+                    selectedId={activeApartment?.id ?? ''}
+                    onSelect={handleSelectApartment}
+                    onClose={() => handleShowFlood(false)}
                   />
                 )}
                 <PlacesResults
@@ -806,6 +847,7 @@ export function App(): React.ReactElement {
         apartments={apartments}
         effortByApartmentId={effortByApartmentId}
         childcareByApartmentId={childcareByApartmentId}
+        floodResults={floodResults}
         state={viewings}
         onClose={() => setViewingsOpen(false)}
         onSelectApartment={handleSelectApartment}
@@ -818,6 +860,7 @@ export function App(): React.ReactElement {
         effortByApartmentId={effortByApartmentId}
         campusPeakByApartmentId={campusPeakByApartmentId}
         childcareByApartmentId={childcareByApartmentId}
+        floodResults={floodResults}
         destinations={destinations}
         selectedApartmentId={activeApartment?.id ?? ''}
         publicMode={publicMode}

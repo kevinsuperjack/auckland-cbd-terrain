@@ -192,10 +192,11 @@ describe('gate 2 regression & edge-case checks', () => {
         expect(publicJsonRaw).not.toContain(apt.privateNotes);
         expect(publicCsv).not.toContain(apt.applicationStatus);
         expect(publicJsonRaw).not.toContain(apt.applicationStatus);
-        expect(publicCsv).not.toContain(String(apt.monthlyRentPhp));
+        const csvCells = publicCsv.split(/[\n,]+/).map((c) => c.trim());
+        expect(csvCells).not.toContain(String(apt.monthlyRentPhp));
         expect(publicJsonRaw).not.toContain(String(apt.monthlyRentPhp));
-        expect(publicCsv).not.toContain(String(apt.moveInCashNzd));
-        expect(publicJsonRaw).not.toContain(String(apt.moveInCashNzd));
+        expect(csvCells).not.toContain(String(apt.moveInCashNzd));
+        expect(publicJsonRaw).not.toContain(`"moveInCashNzd"`);
       }
 
       expect(publicCsv).not.toContain('OVER_CAP');

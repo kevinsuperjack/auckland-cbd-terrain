@@ -9,6 +9,7 @@ import { buildNetwork, findPath, snapAddress, snapToNetwork, walkDistancesFrom, 
 import { areaRentFor, rentVerdict } from '../areaRent';
 import { childcareNear, parseChildcare } from '../childcare';
 import { cleanViewings, compareViewings, EMPTY_VIEWING, mergeViewings, type Viewing } from '../viewings';
+import { floodAt, parseFlood, type FloodKind } from '../flood';
 import { lanesNear, parseBikeLanes } from '../bikeLanes';
 import { filterPlaces, parsePlaces, walkMinutes, withWalkDistances } from '../places';
 import { loadSchools, localSchools, parseSchools, parseZones, schoolLevels, zonePosition } from '../schools';
@@ -227,5 +228,50 @@ describe('viewings', () => {
   it('puts ruled-out apartments last and better ratings first', () => {
     const list = [v({ status: 'out' }), v({ status: 'viewed' }), v({ status: 'viewed', ratings: { sun: 'good' } }), v({ status: 'shortlist' })];
     expect([...list].sort(compareViewings)).toEqual([list[3], list[2], list[1], list[0]]);
+  });
+});
+
+describe('flood maps', () => {
+  // Invented shapes: these test the logic, not real flood areas
+  const at = { lng: 174.765, lat: -36.85 };
+  const m = 1 / 111_195;
+  const box = (fromM: number, toM: number): GeoJSON.Polygon => {
+    const [s, n] = [at.lat + fromM * m, at.lat + toM * m];
+    return { type: 'Polygon', coordinates: [[[174.76, s], [174.77, s], [174.77, n], [174.76, n], [174.76, s]]] };
+  };
+  const line = (offM: number): GeoJSON.LineString => ({ type: 'LineString', coordinates: [[174.76, at.lat + offM * m], [174.77, at.lat + offM * m]] });
+  const part = (kind: FloodKind, geometry: GeoJSON.Geometry) => ({
+    kind, data: { type: 'FeatureCollection' as const, features: [{ type: 'Feature' as const, properties: {}, geometry }] },
+  });
+  const check = (...parts: ReturnType<typeof part>[]) => floodAt(at, parseFlood(parts));
+
+  it('tells inside, close and clear apart', () => {
+    expect(check(part('plain', box(-10, 10)))).toEqual({ level: 'inside', findings: [{ kind: 'plain', distanceM: 0 }] });
+    const near = check(part('prone', box(40, 60)))!;
+    expect(near.level).toBe('close');
+    expect(near.findings[0].distanceM).toBeCloseTo(40, 0);
+    expect(check(part('plain', box(60, 80)))).toEqual({ level: 'clear', findings: [] });
+  });
+  it('mentions water paths only when very close, and never calls them inside', () => {
+    expect(check(part('flow', line(15)))!.level).toBe('close');
+    expect(check(part('flow', line(0)))!.level).toBe('close');
+    expect(check(part('flow', line(30)))!.level).toBe('clear');
+  });
+  it('drops the higher-sea finding where the sea already reaches today', () => {
+    expect(check(part('sea', box(20, 90)), part('seaRise', box(-5, 90)))!.findings.map((f) => f.kind)).toEqual(['sea']);
+  });
+  it('gives no answer outside the mapped area', () => {
+    expect(floodAt({ lng: 174.9, lat: -36.85 }, parseFlood([part('plain', box(60, 80))]))).toBeNull();
+  });
+});
+
+describe('listing checks', () => {
+  const checked = { ...(apartments[0] as Apartment), listingUrl: 'https://old.test/1', listingCheckedOn: '2026-12-26', listingGone: true };
+  it('forgets the check when an import brings a new link, and keeps it otherwise', () => {
+    const fresh = mergeApartments([checked], [{ ...checked, listingUrl: 'https://new.test/2', listingCheckedOn: undefined, listingGone: undefined }]).apartments[0];
+    expect(fresh.listingCheckedOn).toBeUndefined();
+    expect(fresh.listingGone).toBeUndefined();
+    const same = mergeApartments([checked], [{ ...checked, listingCheckedOn: undefined, listingGone: undefined }]).apartments[0];
+    expect(same.listingCheckedOn).toBe('2026-12-26');
   });
 });

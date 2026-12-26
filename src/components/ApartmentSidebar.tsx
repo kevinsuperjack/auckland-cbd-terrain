@@ -31,6 +31,7 @@ import { geocodeBatchWithPacing, isInAuckland, searchAucklandCbdAddress } from '
 import type { MergeResult } from '../lib/importMerge';
 import { LocalSchools, useSchools } from './LocalSchools';
 import { AreaRentLine } from './AreaRentLine';
+import { FloodLine, type FloodResults } from './FloodPanel';
 import { ChildcareList } from './ChildcareList';
 import { ViewingChecklist, type ViewingsState } from './ViewingChecklist';
 import type { ChildcareNear } from '../lib/childcare';
@@ -56,6 +57,8 @@ interface ApartmentSidebarProps {
   childcare: { byApartment: Record<string, ChildcareNear[]>; failed: boolean; retry: () => void };
   onChildcareRoute: (apartmentId: string, centre: ChildcareNear) => void;
   viewings: ViewingsState;
+  flood: { results: FloodResults; failed: boolean };
+  onShowFlood: (apartmentId: string) => void;
   onOpenViewings: () => void;
 }
 
@@ -98,6 +101,8 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   childcare,
   onChildcareRoute,
   viewings,
+  flood,
+  onShowFlood,
   onOpenViewings,
 }) => {
   const schools = useSchools();
@@ -753,6 +758,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                 </div>
 
                 <AreaRentLine apartment={apt} />
+                <FloodLine result={flood.results[apt.id]} failed={flood.failed} onOpen={() => onShowFlood(apt.id)} />
 
                 {/* Private Mode Guardrail, PHP & Notes */}
                 {!publicMode && (
@@ -804,7 +810,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                       <div className="text-sky-300/90">Contact: {apt.agentContact}</div>
                     )}
                     {apt.privateNotes && <div className="text-amber-300/80">Note: {apt.privateNotes}</div>}
-                    {(apt.viewingUrl || apt.listingUrl) && (
+                    {(apt.viewingUrl || apt.listingUrl || apt.otherUnits) && (
                       <div className="flex flex-wrap gap-2 pt-0.5">
                         {apt.viewingUrl && (
                           <a
@@ -830,6 +836,25 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                             <ExternalLink className="h-3 w-3" />
                           </a>
                         )}
+                        {apt.otherUnits?.map((u) => (
+                          <a
+                            key={u.url}
+                            href={u.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:text-sky-200"
+                          >
+                            <span>{u.label}</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {apt.listingCheckedOn && (
+                      <div className={apt.listingGone ? 'font-semibold text-rose-300' : 'text-slate-400'}>
+                        {apt.listingGone ? 'Not listed' : 'Listing live'} when checked on{' '}
+                        {new Date(`${apt.listingCheckedOn}T00:00`).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' })}
                       </div>
                     )}
                   </div>

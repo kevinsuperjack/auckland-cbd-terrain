@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bike, Footprints, Mountain, Search, X } from 'lucide-react';
+import { Bike, Footprints, Mountain, Search, Waves, X } from 'lucide-react';
 import { childcareAsPlace, loadChildcare } from '../lib/childcare';
 import type { StreetNetwork } from '../lib/network';
 import { snapAddress } from '../lib/network';
@@ -94,8 +94,10 @@ export const PlacesBar: React.FC<{
   onToggleVolcanoes: () => void;
   bikesOn: boolean;
   onToggleBikes: () => void;
+  floodOn: boolean;
+  onToggleFlood: () => void;
   onInteract: () => void;
-}> = ({ places, volcanoesOn, onToggleVolcanoes, bikesOn, onToggleBikes, onInteract }) => {
+}> = ({ places, volcanoesOn, onToggleVolcanoes, bikesOn, onToggleBikes, floodOn, onToggleFlood, onInteract }) => {
   const { filter, setFilter } = places;
   const choose = (id: PlaceCategory) => {
     setFilter({ ...EMPTY_FILTER, category: filter.category === id ? null : id, maxMinutes: filter.maxMinutes });
@@ -141,6 +143,10 @@ export const PlacesBar: React.FC<{
         <button type="button" aria-pressed={bikesOn} onClick={onToggleBikes} className={chip(bikesOn)}>
           <Bike className="h-3.5 w-3.5 text-teal-700" aria-hidden />
           Bike lanes
+        </button>
+        <button type="button" aria-pressed={floodOn} onClick={onToggleFlood} className={chip(floodOn)}>
+          <Waves className="h-3.5 w-3.5 text-blue-700" aria-hidden />
+          Flood maps
         </button>
         <button type="button" aria-pressed={volcanoesOn} onClick={onToggleVolcanoes} className={chip(volcanoesOn)}>
           <Mountain className="h-3.5 w-3.5 text-red-600" aria-hidden />

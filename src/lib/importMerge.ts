@@ -28,7 +28,13 @@ export function mergeApartments(existing: Apartment[], incoming: Apartment[]): M
       taken.add(at);
       const { id: _id, isCustom: _custom, portalLabel: _portal, ...fields } = next;
       const filled = Object.fromEntries(Object.entries(fields).filter(([, v]) => !PLACEHOLDERS.has(v)));
-      apartments[at] = { ...existing[at], ...filled };
+      const merged = { ...existing[at], ...filled };
+      // A new link has not been checked yet
+      if (merged.listingUrl !== existing[at].listingUrl) {
+        delete merged.listingCheckedOn;
+        delete merged.listingGone;
+      }
+      apartments[at] = merged;
       id = existing[at].id;
       updated++;
     } else {

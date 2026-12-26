@@ -2,12 +2,14 @@ import React, { useRef, useState } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { areaRentFor } from '../lib/areaRent';
 import type { ChildcareNear } from '../lib/childcare';
+import { findingText, FLOOD_LEVEL } from '../lib/flood';
 import { getPhoto, isPhoto, putPhoto } from '../lib/photoStore';
 import { walkMinutes } from '../lib/places';
 import {
   CHECKS, cleanViewings, compareViewings, countRatings, isStarted, mergeViewings, RATINGS, STATUSES, viewingTime, type Viewing,
 } from '../lib/viewings';
 import type { Apartment, ApartmentEffortSummary } from '../types';
+import type { FloodResults } from './FloodPanel';
 import { useDialog } from './useDialog';
 import { Photo, RATING_STYLE, type ViewingsState } from './ViewingChecklist';
 
@@ -20,11 +22,12 @@ export const ViewingsModal: React.FC<{
   apartments: Apartment[];
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
+  floodResults: FloodResults;
   state: ViewingsState;
   onClose: () => void;
   onSelectApartment: (id: string) => void;
   onDownload: (filename: string, content: string, type: string) => void;
-}> = ({ open, apartments, effortByApartmentId, childcareByApartmentId, state, onClose, onSelectApartment, onDownload }) => {
+}> = ({ open, apartments, effortByApartmentId, childcareByApartmentId, floodResults, state, onClose, onSelectApartment, onDownload }) => {
   const sheet = useRef<HTMLDivElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState('');
@@ -156,6 +159,15 @@ export const ViewingsModal: React.FC<{
                 <Row label="Nearest childcare" columns={columns} cell={({ apt }) => {
                   const c = childcareByApartmentId[apt.id]?.[0];
                   return c ? `${walkMinutes(c.walkM)} min, ${c.name}` : 'Not known';
+                }} />
+                <Row label="Flood maps" columns={columns} cell={({ apt }) => {
+                  const f = floodResults[apt.id];
+                  return f ? (
+                    <>
+                      <span className={FLOOD_LEVEL[f.level].style}>{FLOOD_LEVEL[f.level].label}</span>
+                      {f.findings.map((x) => <span key={x.kind} className="block text-slate-400">{findingText(x)}</span>)}
+                    </>
+                  ) : 'Not known';
                 }} />
                 {CHECKS.map((check) => (
                   <Row key={check.id} label={check.label} columns={columns} cell={({ v }) => {

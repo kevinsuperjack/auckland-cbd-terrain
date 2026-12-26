@@ -29,12 +29,14 @@ import { registerTerrainProtocol } from '../lib/terrainProtocol';
 import { VOLCANOES } from '../data/volcanoes';
 import { PLACE_CATEGORIES, type PlaceResult } from '../lib/places';
 import type { BikeLanes } from '../lib/bikeLanes';
+import { FLOOD_STYLE, type FloodData, type FloodKind } from '../lib/flood';
 import { CARD } from './MapCards';
 
 registerTerrainProtocol();
 
 /** Bike lanes: unlike any slope colour, so the two can be read together */
 export const BIKE_COLOR = '#0F766E';
+const FLOOD_LAYERS = ['flood-sea', 'flood-area', 'flood-edge', 'flood-flow'];
 const BIKE_LAYERS = ['bike-casing', 'bike-lane', 'bike-shared', 'bike-name'];
 
 const PLACE_COLOR = [
@@ -178,6 +180,7 @@ interface TerrainMap3DProps {
   selectedVolcanoId: string;
   onSelectVolcano: (id: string) => void;
   bikeLanes: BikeLanes | null;
+  flood: FloodData | null;
   /** Lane picked in the list; the map moves to it */
   selectedBikeLane: string;
 }
@@ -323,6 +326,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   selectedVolcanoId,
   onSelectVolcano,
   bikeLanes,
+  flood,
   selectedBikeLane,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -647,6 +651,45 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
         });
       }
 
+      if (!map.getSource('flood')) {
+        map.addSource('flood', { type: 'geojson', data: EMPTY_FC });
+        const color = [
+          'match', ['get', 'kind'], ...Object.entries(FLOOD_STYLE).flatMap(([k, s]) => [k, s.color]), '#000000',
+        ] as unknown as maplibregl.ExpressionSpecification;
+        const kinds = (...k: FloodKind[]): maplibregl.FilterSpecification => ['in', ['get', 'kind'], ['literal', k]];
+        // The council's storm tide areas include the harbour, so they go under the water
+        const water = styleLayers.find((l) => l.type === 'fill' && l['source-layer'] === 'water')?.id;
+        map.addLayer(
+          {
+            id: 'flood-sea', type: 'fill', source: 'flood', filter: kinds('sea', 'seaRise'),
+            layout: { visibility: 'none' }, paint: { 'fill-color': color, 'fill-opacity': 0.4 },
+          },
+          water ?? 'street-slopes',
+        );
+        map.addLayer(
+          {
+            id: 'flood-area', type: 'fill', source: 'flood', filter: kinds('plain', 'prone'),
+            layout: { visibility: 'none' }, paint: { 'fill-color': color, 'fill-opacity': 0.42 },
+          },
+          'street-slopes',
+        );
+        map.addLayer(
+          {
+            id: 'flood-edge', type: 'line', source: 'flood', filter: kinds('plain', 'prone'),
+            layout: { visibility: 'none' }, paint: { 'line-color': color, 'line-width': 1.5 },
+          },
+          'street-slopes',
+        );
+        map.addLayer(
+          {
+            id: 'flood-flow', type: 'line', source: 'flood', filter: kinds('flow'),
+            layout: { visibility: 'none', 'line-cap': 'round' },
+            paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 17, 4] },
+          },
+          'street-slopes',
+        );
+      }
+
       if (!map.getSource('volcano-rings')) {
         map.addSource('volcano-rings', { type: 'geojson', data: VOLCANO_RINGS });
         map.addLayer(
@@ -946,6 +989,15 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   }, [bikeLanes, styleReady]);
 
   useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady) return;
+    if (flood) (map.getSource('flood') as maplibregl.GeoJSONSource | undefined)?.setData(flood);
+    for (const id of FLOOD_LAYERS) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', flood ? 'visible' : 'none');
+    }
+  }, [flood, styleReady]);
+
+  useEffect(() => {
     const lane = bikeLanes?.lanes.find((l) => l.name === selectedBikeLane);
     if (lane) fitTo(lane.lines.flat(), 16.5);
   }, [selectedBikeLane, bikeLanes]);
@@ -976,11 +1028,11 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !styleReady) return;
-    const opacity = bikeLanes ? 0.2 : focusRoute && activeRoute ? 0.38 : 0.9;
+    const opacity = bikeLanes || flood ? 0.2 : focusRoute && activeRoute ? 0.38 : 0.9;
     for (const id of ['street-slopes', 'street-steep', 'street-steps']) {
       if (map.getLayer(id)) map.setPaintProperty(id, 'line-opacity', opacity);
     }
-  }, [focusRoute, activeRoute, bikeLanes, styleReady]);
+  }, [focusRoute, activeRoute, bikeLanes, flood, styleReady]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1356,6 +1408,20 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   useEffect(() => {
     if (showPoints && styleReady) fitTo(showPoints, 16.5);
   }, [showPoints, styleReady]);
+
+  // With the flood list open, bring the chosen apartment into the part of the map still visible
+  useEffect(() => {
+    const map = mapRef.current;
+    const apt = apartments.find((x) => x.id === selectedApartmentId);
+    if (!map || !styleReady || !flood || !apt) return;
+    const pad = viewPadding();
+    map.flyTo({
+      center: [apt.lng, apt.lat],
+      zoom: Math.max(map.getZoom(), 16),
+      offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2],
+      duration: motionMs(750),
+    });
+  }, [selectedApartmentId, flood, styleReady]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo({

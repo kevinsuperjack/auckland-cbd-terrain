@@ -536,6 +536,9 @@ export function exportComparisonJson(
         agentContact: _contact,
         listingUrl: _listing,
         viewingUrl: _viewing,
+        otherUnits: _others,
+        listingCheckedOn: _checked,
+        listingGone: _gone,
         ...publicApartment
       } = apartment;
       return {

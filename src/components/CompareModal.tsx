@@ -17,7 +17,12 @@ import type {
 import { areaRentFor } from '../lib/areaRent';
 import type { ChildcareNear } from '../lib/childcare';
 import { walkMinutes } from '../lib/places';
+import { FLOOD_LEVEL, type FloodLevel } from '../lib/flood';
+import type { FloodResults } from './FloodPanel';
 import { useDialog } from './useDialog';
+
+const FLOOD_SHORT: Record<FloodLevel, string> = { inside: 'Inside', close: 'Close', clear: 'None in 50 m' };
+const FLOOD_RANK: Record<FloodLevel, number> = { clear: 0, close: 1, inside: 2 };
 
 interface CompareModalProps {
   open: boolean;
@@ -25,6 +30,7 @@ interface CompareModalProps {
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
   campusPeakByApartmentId: Record<string, number>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
+  floodResults: FloodResults;
   destinations: Destination[];
   selectedApartmentId: string;
   publicMode: boolean;
@@ -44,6 +50,7 @@ type CompareColumn =
   | 'steep6'
   | 'supermarket'
   | 'childcare'
+  | 'flood'
   | 'weeklyRent'
   | 'areaRent'
   | 'guardrail'
@@ -67,6 +74,7 @@ const COLUMNS: { id: CompareColumn; label: string; isPrivate?: boolean }[] = [
   { id: 'steep6', label: 'Steep >6%' },
   { id: 'supermarket', label: 'Nearest Supermarket' },
   { id: 'childcare', label: 'Nearest Childcare' },
+  { id: 'flood', label: 'Flood Maps' },
   { id: 'weeklyRent', label: 'Weekly NZD' },
   { id: 'areaRent', label: 'Area Median' },
   { id: 'guardrail', label: 'Guardrail', isPrivate: true },
@@ -79,6 +87,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   effortByApartmentId,
   campusPeakByApartmentId,
   childcareByApartmentId,
+  floodResults,
   destinations,
   selectedApartmentId,
   publicMode,
@@ -131,6 +140,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           return eff?.nearestSupermarketDistanceM;
         case 'childcare':
           return childcareByApartmentId[a.id]?.[0]?.walkM;
+        case 'flood': {
+          const f = floodResults[a.id];
+          return f ? FLOOD_RANK[f.level] : undefined;
+        }
         case 'areaRent':
           return areaRentFor(a)?.median;
         case 'weeklyRent':
@@ -148,7 +161,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
       if (va === undefined || vb === undefined) return Number(va === undefined) - Number(vb === undefined);
       return dir * (typeof va === 'string' ? va.localeCompare(String(vb)) : va - Number(vb));
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, sortCol, sortAsc]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, floodResults, sortCol, sortAsc]);
 
   if (!open) {
     return null;
@@ -269,6 +282,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 const isSelected = apt.id === selectedApartmentId;
                 const childcare = childcareByApartmentId[apt.id]?.[0];
                 const areaRent = areaRentFor(apt);
+                const flood = floodResults[apt.id];
                 const walkMin = effort
                   ? Math.max(1, Math.round(effort.walkToCampusDurationSec / 60))
                   : 0;
@@ -336,6 +350,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                     <td className="px-3 py-3 text-slate-200">
                       <div>{childcare?.name ?? '—'}</div>
                       <div className="text-xs text-slate-400">{childcare ? `${walkMinutes(childcare.walkM)} min` : ''}</div>
+                    </td>
+
+                    <td className={`px-3 py-3 font-semibold ${flood ? FLOOD_LEVEL[flood.level].style : 'text-slate-400'}`}>
+                      {flood ? FLOOD_SHORT[flood.level] : '—'}
                     </td>
 
                     <td className="px-3 py-3 font-mono font-semibold text-white">

@@ -29,6 +29,9 @@ export interface Apartment {
   agentContact?: string;      // e.g. "Lisa Hui (Ray White) · 021 195 8175"
   viewingUrl?: string;        // Direct viewing booking portal URL
   listingUrl?: string;        // Live listing URL
+  otherUnits?: { label: string; url: string }[]; // More units advertised in the same building
+  listingCheckedOn?: string;  // Day the listing was last opened, e.g. "2026-12-26"
+  listingGone?: boolean;      // Nothing suitable was advertised on that day
   isCustom?: boolean;
 }
 
