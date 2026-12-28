@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpDown,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
@@ -12,6 +12,7 @@ import {
   GitCompare,
   Loader2,
   MapPin,
+  MoreHorizontal,
   PanelLeftClose,
   Search,
   Sparkles,
@@ -40,10 +41,16 @@ import { ViewingChecklist, type ViewingsState } from './ViewingChecklist';
 import { CAMPUSES, CAMPUS_GROUPS } from '../lib/campuses';
 import type { ChildcareNear } from '../lib/childcare';
 import { isStarted } from '../lib/viewings';
+import { useIsPhone } from './Sheet';
 import { parseApartmentsCsv, parseApartmentsJson } from '../lib/csv';
 
 /** Cards drawn at once: the building list is long, and each card holds schools, childcare and more */
 const PAGE = 40;
+
+const ACTION =
+  'flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-800 px-3.5 text-[13px] font-semibold text-slate-100 transition hover:bg-slate-700';
+const MENU_ROW =
+  'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13px] font-medium text-slate-100 transition hover:bg-slate-700 disabled:opacity-50';
 
 interface ApartmentSidebarProps {
   list: ListSource;
@@ -63,6 +70,8 @@ interface ApartmentSidebarProps {
   publicMode: boolean;
   pinDropMode: PinDropMode;
   onSelectApartment: (apartmentId: string) => void;
+  /** Select without leaving the list */
+  onPickImported: (apartmentId: string) => void;
   onAddCustomApartments: (newApartments: Apartment[]) => MergeResult;
   onChangePinDropMode: (mode: PinDropMode) => void;
   onTogglePublicMode: () => void;
@@ -77,6 +86,8 @@ interface ApartmentSidebarProps {
   flood: { results: FloodResults; failed: boolean };
   onShowFlood: (apartmentId: string) => void;
   onOpenViewings: () => void;
+  /** Phone: the card to open and scroll to; a new object asks again */
+  details: { id: string } | null;
 }
 
 /** True only where the page holds the user's own listings, see vite.config.ts */
@@ -119,6 +130,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   publicMode,
   pinDropMode,
   onSelectApartment,
+  onPickImported,
   onAddCustomApartments,
   onChangePinDropMode,
   onTogglePublicMode,
@@ -133,9 +145,15 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   flood,
   onShowFlood,
   onOpenViewings,
+  details,
 }) => {
   const schools = useSchools();
   const buildings = list === 'buildings';
+  const phone = useIsPhone();
+  const [tool, setTool] = useState<'' | 'add' | 'more'>('');
+  /** Cards the user opened or shut; otherwise only the selected card is open, and none on a phone */
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const root = useRef<HTMLElement>(null);
   const [nameQuery, setNameQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [sortKey, setSortKey] = useState<SortKey>('effort');
@@ -315,7 +333,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       const skipped = resolved.length - validApts.length;
 
       const result = validApts.length > 0 ? onAddCustomApartments(validApts) : null;
-      if (result) onSelectApartment(result.firstId);
+      if (result) onPickImported(result.firstId); // stays on the list, where the result is reported
 
       setImportStatus(
         [
@@ -395,63 +413,28 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
     return selected >= limit ? [filteredAndSorted[selected], ...top] : top;
   }, [filteredAndSorted, limit, selectedApartmentId]);
 
+  useEffect(() => {
+    if (!details) return;
+    setNameQuery('');
+    setFilterPreset('all');
+    setOpened((o) => ({ ...o, [details.id]: true }));
+    const frame = requestAnimationFrame(() => {
+      const card = root.current?.querySelector(`[data-card="${CSS.escape(details.id)}"]`);
+      const scroller = root.current?.closest('[data-sheet-body]');
+      if (card && scroller) scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [details]);
+
   return (
-    <aside className="no-print flex h-full w-full shrink-0 flex-col overflow-y-auto md:w-[380px] md:overflow-hidden border-r border-slate-800 bg-slate-950 text-slate-100 lg:w-[410px]">
-      {/* Brand Header & Mode Actions */}
-      <div className="border-b border-slate-800 bg-slate-900/80 px-4 py-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-white">
-              Auckland CBD Terrain Explorer
-            </h1>
-            <p className="text-xs text-slate-400">
-              3D slopes and walking effort to your campus
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            {!sharedView && (
-            <button
-              type="button"
-              onClick={onTogglePublicMode}
-              title={
-                publicMode
-                  ? 'Show budget and private notes again'
-                  : HAS_PRIVATE
-                    ? "Hides budget and notes on screen only. They stay readable in the page's code, so do not send this to anyone yet"
-                    : 'Hides your notes and viewings on screen'
-              }
-              className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition ${
-                publicMode
-                  ? 'bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/50'
-                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              {publicMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span>{publicMode ? 'Agency view on' : 'Agency view'}</span>
-            </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleCopyShareLink}
-              title={HAS_PRIVATE ? "Copy link. Warning: private notes are hidden on screen but still readable in the page's code" : 'Copy a link to this view'}
-              className="flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-xs font-medium text-slate-300 transition hover:bg-slate-700 hover:text-white"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Link</span>
-                </>
-              )}
-            </button>
-
-            <button
+    <aside ref={root} className="no-print flex w-full shrink-0 flex-col bg-slate-950 text-slate-100 md:h-full md:w-[380px] md:overflow-hidden md:border-r md:border-slate-800 lg:w-[410px]">
+      {/* Brand header on a computer; on a phone the sheet has its own title */}
+      <div className="hidden items-start justify-between gap-2 px-4 pt-3 md:flex">
+        <div>
+          <h1 className="text-base font-bold tracking-tight text-white">Auckland CBD Terrain Explorer</h1>
+          <p className="text-xs text-slate-400">3D slopes and walking effort to your campus</p>
+        </div>
+        <button
               id="hide-apartments"
               type="button"
               onClick={onHide}
@@ -461,167 +444,10 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             >
               <PanelLeftClose className="h-4 w-4" aria-hidden />
             </button>
-          </div>
-        </div>
-
-        {/* Action Toolbar: Compare, Import, Export */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenCompare}
-            className="flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-500"
-          >
-            <GitCompare className="h-3.5 w-3.5" />
-            Compare All ({apartments.length})
-          </button>
-
-          {!publicMode && (
-            <button
-              type="button"
-              onClick={onOpenViewings}
-              className="flex items-center gap-1 rounded-lg border border-amber-400/40 bg-slate-800/80 px-2 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-slate-700"
-            >
-              <ClipboardCheck className="h-3.5 w-3.5 text-amber-300" />
-              Viewings ({startedCount})
-            </button>
-          )}
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.json"
-            onChange={handleFileImport}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={importing}
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
-          >
-            {importing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
-            ) : (
-              <Upload className="h-3.5 w-3.5 text-slate-300" />
-            )}
-            Import CSV/JSON
-          </button>
-
-          <button
-            type="button"
-            onClick={onExportCsv}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
-            Export CSV
-          </button>
-
-          <button
-            type="button"
-            onClick={onExportJson}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
-          >
-            <Download className="h-3.5 w-3.5 text-sky-400" />
-            Export JSON
-          </button>
-        </div>
-
-        {copiedLink && (
-          <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200">
-            Link copied.{' '}
-            {HAS_PRIVATE &&
-              "Budget and notes are hidden on screen, but someone technical can still read them in the page's code. "}
-            Apartments you added yourself are not included.
-          </p>
-        )}
-
-        {importStatus && (
-          <div role="status" className="mt-2 rounded-lg border border-sky-500/30 bg-sky-950/60 px-2.5 py-1.5 text-xs text-sky-200">
-            {importStatus}
-          </div>
-        )}
-        {importError && (
-          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-950/60 px-2.5 py-1.5 text-xs text-rose-200">
-            <span>{importError}</span>
-            <button type="button" aria-label="Dismiss" onClick={() => setImportError(null)}>
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Address Checker & Drop Apartment Pin */}
-      <div className="border-b border-slate-800 bg-slate-900/40 px-4 py-2.5">
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Check Any Auckland CBD Address..."
-              aria-label="Check Any Auckland CBD Address"
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-8 pr-7 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
-            />
-            {searching && (
-              <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-sky-400" />
-            )}
-            {!searching && searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSearchResults([]);
-                  setSearchError(null);
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                aria-label="Clear search"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              onChangePinDropMode(pinDropMode === 'apartment' ? 'none' : 'apartment')
-            }
-            title="Click map to evaluate a custom apartment pin"
-            className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-              pinDropMode === 'apartment'
-                ? 'bg-amber-500 text-slate-950'
-                : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-            }`}
-          >
-            <MapPin className="h-3.5 w-3.5" />
-            Drop Apt Pin
-          </button>
-        </div>
-
-        {(searchResults.length > 0 || searchError) && (
-          <div className="mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 shadow-xl">
-            {searchError ? (
-              <div className="px-3 py-2 text-xs text-slate-400">{searchError}</div>
-            ) : (
-              searchResults.map((res, idx) => (
-                <button
-                  key={`${res.lat}-${res.lng}-${idx}`}
-                  type="button"
-                  onClick={() => handleSelectGeocodedAddress(res)}
-                  className="flex w-full flex-col border-b border-slate-800 px-3 py-2 text-left last:border-b-0 hover:bg-slate-800/80"
-                >
-                  <span className="text-xs font-semibold text-sky-300">{res.shortLabel}</span>
-                  <span className="truncate text-xs text-slate-400">{res.displayName}</span>
-                </button>
-              ))
-            )}
-          </div>
-        )}
       </div>
 
       {/* Which list: the user's own listings or every building */}
-      <div className="border-b border-slate-800 px-4 py-2.5">
+      <div className="px-4 pt-0.5 md:pt-3">
         {myCount > 0 && (
           <div role="group" aria-label="What to show" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900 p-1">
             {(
@@ -667,15 +493,15 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       </div>
 
       {/* Campus: every score, walk time and sort order is measured from here */}
-      <div className="border-b border-slate-800 px-4 py-2.5">
-        <label htmlFor="campus" className="text-xs font-semibold text-slate-200">
-          Your campus
+      <div className="flex items-center gap-3 px-4 pt-3">
+        <label htmlFor="campus" className="shrink-0 text-[13px] font-semibold text-slate-200">
+          Campus
         </label>
         <select
           id="campus"
           value={campus.id}
           onChange={(e) => onChangeCampus(e.target.value)}
-          className="mt-1 min-h-10 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 text-sm font-medium text-slate-100 focus:border-sky-500 focus:outline-none"
+          className="min-h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 text-sm font-medium text-slate-100 focus:border-sky-500 focus:outline-none"
         >
           {CAMPUS_GROUPS.map((g) => (
             <optgroup key={g.id} label={g.label}>
@@ -687,34 +513,230 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             </optgroup>
           ))}
         </select>
-        <p className="mt-1 text-xs text-slate-400">Scores and walk times are worked out for this campus.</p>
       </div>
+
+      {/* Everyday actions; the rest sits under More */}
+      <div className="border-b border-slate-800 px-4 py-3">
+        <div className="chip-row -mx-4 flex gap-1.5 overflow-x-auto px-4">
+          <button type="button" onClick={onOpenCompare} className={ACTION}>
+            <GitCompare className="h-4 w-4 text-sky-300" aria-hidden />
+            Compare
+          </button>
+          {!publicMode && (
+            <button type="button" onClick={onOpenViewings} className={ACTION}>
+              <ClipboardCheck className="h-4 w-4 text-amber-300" aria-hidden />
+              Viewings{startedCount > 0 && ` (${startedCount})`}
+            </button>
+          )}
+          <button type="button" aria-expanded={tool === 'add'} onClick={() => setTool(tool === 'add' ? '' : 'add')} className={`${ACTION} ${tool === 'add' ? 'bg-slate-600' : ''}`}>
+            <MapPin className="h-4 w-4 text-sky-300" aria-hidden />
+            Add
+          </button>
+          <button type="button" aria-expanded={tool === 'more'} onClick={() => setTool(tool === 'more' ? '' : 'more')} className={`${ACTION} ${tool === 'more' ? 'bg-slate-600' : ''}`}>
+            <MoreHorizontal className="h-4 w-4 text-sky-300" aria-hidden />
+            More
+          </button>
+        </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.json"
+            onChange={handleFileImport}
+            className="hidden"
+          />
+        {tool === 'more' && (
+          <div className="mt-2 rounded-xl bg-slate-800/80 p-1">
+          <button
+            type="button"
+            disabled={importing}
+            onClick={() => fileInputRef.current?.click()}
+            className={MENU_ROW}
+          >
+            {importing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+            ) : (
+              <Upload className="h-3.5 w-3.5 text-slate-300" />
+            )}
+            Import a CSV or JSON file
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportCsv}
+            className={MENU_ROW}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
+            Export as CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportJson}
+            className={MENU_ROW}
+          >
+            <Download className="h-3.5 w-3.5 text-sky-400" />
+            Export as JSON
+          </button>
+            {!sharedView && (
+            <button
+              type="button"
+              onClick={onTogglePublicMode}
+              title={
+                publicMode
+                  ? 'Show budget and private notes again'
+                  : HAS_PRIVATE
+                    ? "Hides budget and notes on screen only. They stay readable in the page's code, so do not send this to anyone yet"
+                    : 'Hides your notes and viewings on screen'
+              }
+              className={MENU_ROW}
+            >
+              {publicMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <span>{publicMode ? 'Turn agency view off' : 'Agency view: hide budget and notes'}</span>
+            </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              title={HAS_PRIVATE ? "Copy link. Warning: private notes are hidden on screen but still readable in the page's code" : 'Copy a link to this view'}
+              className={MENU_ROW}
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="text-emerald-300">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy a link to this view</span>
+                </>
+              )}
+            </button>
+
+          </div>
+        )}
+        {publicMode && !sharedView && (
+          <p className="mt-2 text-xs text-sky-200">
+            Agency view is on: budget and notes are hidden on screen.{' '}
+            <button type="button" onClick={onTogglePublicMode} className="font-semibold underline">
+              Turn off
+            </button>
+          </p>
+        )}
+        {copiedLink && (
+          <p role="status" className="mt-2 rounded-lg border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 text-xs text-amber-200">
+            Link copied.{' '}
+            {HAS_PRIVATE &&
+              "Budget and notes are hidden on screen, but someone technical can still read them in the page's code. "}
+            Apartments you added yourself are not included.
+          </p>
+        )}
+
+        {importStatus && (
+          <div role="status" className="mt-2 rounded-lg border border-sky-500/30 bg-sky-950/60 px-2.5 py-1.5 text-xs text-sky-200">
+            {importStatus}
+          </div>
+        )}
+        {importError && (
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-950/60 px-2.5 py-1.5 text-xs text-rose-200">
+            <span>{importError}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => setImportError(null)}>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {tool === 'add' && (
+      <div className="border-b border-slate-800 bg-slate-900/40 px-4 py-3">
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Type a CBD address"
+              aria-label="Check Any Auckland CBD Address"
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-8 pr-7 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            />
+            {searching && (
+              <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-sky-400" />
+            )}
+            {!searching && searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSearchResults([]);
+                  setSearchError(null);
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              onChangePinDropMode(pinDropMode === 'apartment' ? 'none' : 'apartment')
+            }
+            title="Click map to evaluate a custom apartment pin"
+            className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+              pinDropMode === 'apartment'
+                ? 'bg-amber-500 text-slate-950'
+                : 'border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            Use the map
+          </button>
+        </div>
+
+        {(searchResults.length > 0 || searchError) && (
+          <div className="mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 shadow-xl">
+            {searchError ? (
+              <div className="px-3 py-2 text-xs text-slate-400">{searchError}</div>
+            ) : (
+              searchResults.map((res, idx) => (
+                <button
+                  key={`${res.lat}-${res.lng}-${idx}`}
+                  type="button"
+                  onClick={() => handleSelectGeocodedAddress(res)}
+                  className="flex w-full flex-col border-b border-slate-800 px-3 py-2 text-left last:border-b-0 hover:bg-slate-800/80"
+                >
+                  <span className="text-xs font-semibold text-sky-300">{res.shortLabel}</span>
+                  <span className="truncate text-xs text-slate-400">{res.displayName}</span>
+                </button>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+      )}
 
       {/* Sort & Filter Controls */}
       <div className="border-b border-slate-800 px-4 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 text-xs text-slate-400">
-            <ArrowUpDown className="h-3 w-3" />
-            <span>Sort:</span>
-          </div>
+        <div className="chip-row -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
           <select
             value={buildings && sortKey === 'rent' ? 'effort' : sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
             aria-label="Sort apartments by"
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-200 focus:border-sky-500 focus:outline-none"
+            className="h-9 w-[9.5rem] shrink-0 rounded-full border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-200 md:w-auto"
           >
-            <option value="effort">Effort Score (Flatter First)</option>
-            <option value="peakGrade">Peak Grade % (Lowest First)</option>
-            <option value="walkTime">Walk Time to {campus.shortName}</option>
-            {!buildings && <option value="rent">Weekly Rent (Lowest First)</option>}
+            <option value="effort">Easiest first</option>
+            <option value="peakGrade">Gentlest slope</option>
+            <option value="walkTime">Shortest walk</option>
+            {!buildings && <option value="rent">Lowest rent</option>}
           </select>
-        </div>
-
-        <div className="mt-2 flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setFilterPreset('all')}
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
               filterPreset === 'all'
                 ? 'bg-sky-500 text-slate-950 font-semibold'
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -726,7 +748,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
           <button
             type="button"
             onClick={() => setFilterPreset('flatGentle')}
-            className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
               filterPreset === 'flatGentle'
                 ? 'bg-emerald-500 text-slate-950 font-semibold'
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -740,19 +762,19 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
               {!buildings && settings.weeklyCapNzd !== undefined && <button
                 type="button"
                 onClick={() => setFilterPreset('withinCap')}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
                   filterPreset === 'withinCap'
                     ? 'bg-teal-400 text-slate-950 font-semibold'
                     : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                 }`}
               >
-                Within ${settings.weeklyCapNzd} Cap
+                Within ${settings.weeklyCapNzd} a week
               </button>}
 
               <button
                 type="button"
                 onClick={() => setFilterPreset('shortlist')}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
                   filterPreset === 'shortlist'
                     ? 'bg-amber-300 text-slate-950 font-semibold'
                     : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -764,7 +786,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
               {!buildings && HAS_PRIVATE && <button
                 type="button"
                 onClick={() => setFilterPreset('topPicks')}
-                className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                className={`flex items-center gap-1 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
                   filterPreset === 'topPicks'
                     ? 'bg-amber-400 text-slate-950 font-semibold'
                     : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
@@ -790,11 +812,13 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             const effort = effortByApartmentId[apt.id];
             const peakGrade = campusPeakByApartmentId[apt.id];
             const isSelected = apt.id === selectedApartmentId;
+            const expanded = opened[apt.id] ?? (isSelected && !phone);
             const streetViewUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${apt.lat},${apt.lng}`;
 
             return (
               <div
                 key={apt.id}
+                data-card={apt.id}
                 onClick={() => onSelectApartment(apt.id)}
                 className={`w-full cursor-pointer rounded-xl border p-3 text-left transition ${
                   isSelected
@@ -905,9 +929,6 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                     {apt.building.shortStay && 'A hotel or short-stay business also uses this address.'}
                   </p>
                 )}
-                {apt.building ? <AreaRentsLine place={apt} /> : <AreaRentLine apartment={apt} />}
-                <FloodLine result={flood.results[apt.id]} failed={flood.failed} onOpen={() => onShowFlood(apt.id)} />
-
                 {/* Budget and status, hidden in agency view */}
                 {!publicMode && !apt.building && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
@@ -943,6 +964,17 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                   </div>
                 )}
 
+                {expanded && (
+                  <>
+                {apt.building ? <AreaRentsLine place={apt} /> : <AreaRentLine apartment={apt} />}
+                <FloodLine result={flood.results[apt.id]} failed={flood.failed} onOpen={() => onShowFlood(apt.id)} />
+
+                {effort && (
+                  <p className="mt-2 text-xs text-slate-300">
+                    Steepest within 150 m of the door: {effort.immediate150mMaxPct.toFixed(1)}%
+                    {!effort.hasStreetCoverage && ' (route only)'}
+                  </p>
+                )}
                 {/* Building features (public safe) */}
                 {apt.featuresNotes && (
                   <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-300">
@@ -1019,41 +1051,61 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                 />
                 <LocalSchools apartment={apt} state={schools} />
 
-                {apt.building && (
-                  <a
-                    href={`https://www.google.com/search?q=${encodeURIComponent(
-                      `"${apt.address}" ${apt.name === apt.address ? '' : apt.name} Auckland apartment for rent`,
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-2 inline-flex min-h-6 items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200"
-                  >
-                    <span>Search Google for rentals here</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden />
-                  </a>
+
+                  </>
                 )}
 
                 {/* Footer Row */}
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-1.5 text-xs">
-                  <span className="text-xs text-slate-400">
-                    150m max:{' '}
-                    <span className="font-mono font-semibold text-slate-200">
-                      {effort ? `${effort.immediate150mMaxPct.toFixed(1)}%` : '—'}
-                    </span>
-                    {effort && !effort.hasStreetCoverage && ' (route)'}
-                  </span>
-
-                  <a
-                    href={streetViewUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 font-medium text-sky-400 hover:text-sky-300"
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-1 text-xs font-semibold">
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={`${expanded ? 'Fewer' : 'More'} details for ${apt.name}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpened((o) => ({ ...o, [apt.id]: !expanded }));
+                    }}
+                    className="flex min-h-8 items-center gap-1 text-sky-300 hover:text-sky-200"
                   >
-                    <span>Open in Google Street View</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                    {expanded ? 'Fewer details' : 'More details'}
+                    <ChevronDown className={`h-3.5 w-3.5 transition ${expanded ? 'rotate-180' : ''}`} aria-hidden />
+                  </button>
+                  {apt.building ? (
+                    <a
+                      href={`https://www.google.com/search?q=${encodeURIComponent(
+                        `"${apt.address}" ${apt.name === apt.address ? '' : apt.name} Auckland apartment for rent`,
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex min-h-8 items-center gap-1 text-sky-300 hover:text-sky-200"
+                    >
+                      Search Google for rentals here
+                      <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                  ) : !expanded && !publicMode && apt.listingUrl ? (
+                    <a
+                      href={apt.listingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex min-h-8 items-center gap-1 text-sky-300 hover:text-sky-200"
+                    >
+                      Open listing
+                      <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                  ) : (
+                    <a
+                      href={streetViewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex min-h-8 items-center gap-1 text-sky-300 hover:text-sky-200"
+                    >
+                      Street View
+                      <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                  )}
                 </div>
               </div>
             );

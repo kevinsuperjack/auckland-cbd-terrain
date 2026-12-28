@@ -36,6 +36,7 @@ The app runs entirely in the browser. It needs no API keys and has no backend.
 | Bike lanes | Shows separate cycleways and shared paths |
 | Volcanoes | Explains the volcanoes under and around the city centre, including the buried ones |
 | Viewings | Records a checklist, ratings and photos for each viewing, stored on the user's device |
+| Phone layout | Shows lists, routes and details as sheets that swipe away, so the map stays in view |
 | Import and export | Reads and writes CSV and JSON, and shares a view by link |
 
 ## Quick start

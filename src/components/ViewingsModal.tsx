@@ -82,10 +82,10 @@ export const ViewingsModal: React.FC<{
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Viewings side by side" className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2 md:p-4" onClick={onClose}>
-      <div ref={sheet} tabIndex={-1} onClick={(e) => e.stopPropagation()} className="flex max-h-[92dvh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl outline-none">
+    <div role="dialog" aria-modal="true" aria-label="Viewings side by side" className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-3 md:items-center md:p-4" onClick={onClose}>
+      <div ref={sheet} tabIndex={-1} onClick={(e) => e.stopPropagation()} className="flex max-h-full w-full max-w-7xl flex-col overflow-hidden rounded-t-[20px] border md:max-h-[92dvh] md:rounded-2xl border-slate-700 bg-slate-900 text-slate-100 shadow-2xl outline-none">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-3">
-          <h2 className="mr-auto text-base font-bold">Viewings side by side ({columns.length})</h2>
+          <h2 className="-order-2 min-w-0 flex-1 basis-[70%] md:order-none text-base font-bold md:basis-auto">Viewings side by side ({columns.length})</h2>
           <button type="button" disabled={busy || Object.keys(state.viewings).length === 0} onClick={saveBackup} className={TOOL}>
             <Download className="h-4 w-4" aria-hidden />
             Save backup
@@ -105,7 +105,7 @@ export const ViewingsModal: React.FC<{
               if (f) void loadBackup(f);
             }}
           />
-          <button type="button" onClick={onClose} aria-label="Close viewings" className={TOOL}>
+          <button type="button" onClick={onClose} aria-label="Close viewings" className={`${TOOL} -order-1 md:order-none`}>
             <X className="h-4 w-4" />
           </button>
           {message && <p role="status" className="w-full text-xs text-sky-200">{message}</p>}

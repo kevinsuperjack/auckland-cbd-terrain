@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useIsPhone } from './Sheet';
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -44,9 +45,11 @@ interface ElevationProfilePanelProps {
   compareApartment: Apartment | null;
   compareRoute: RouteProfile | null;
   onChangeCompare: (apartmentId: string) => void;
+  /** Phone: open this apartment's card */
+  onOpenDetails: () => void;
 }
 
-const GRADE_PILL_CLASSES: Record<EffortGrade, string> = {
+export const GRADE_PILL_CLASSES: Record<EffortGrade, string> = {
   A: 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/50',
   B: 'bg-teal-500/20 text-teal-300 ring-1 ring-teal-400/50',
   C: 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50',
@@ -84,8 +87,10 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
   compareApartment,
   compareRoute,
   onChangeCompare,
+  onOpenDetails,
 }) => {
-  const [collapsed, setCollapsed] = useState(() => window.innerWidth >= 768 && window.innerHeight < 500); // a phone on its side needs the map
+  const phone = useIsPhone();
+  const [collapsed, setCollapsed] = useState(false)
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const [chartWidth, setChartWidth] = useState(720);
 
@@ -218,12 +223,12 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
   return (
     <section
       aria-label="Elevation Profile Drawer"
-      className="no-print z-20 flex flex-col border-t border-slate-800 bg-slate-950/95 text-slate-100 shadow-2xl backdrop-blur-md"
+      className="no-print flex flex-col bg-slate-950/95 text-slate-100 md:z-20 md:border-t md:border-slate-800 md:shadow-2xl md:backdrop-blur-md"
     >
       {/* Drawer Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 md:border-b md:border-slate-800/80 md:pt-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-2 md:flex">
             <span
               className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-extrabold ${effort ? GRADE_PILL_CLASSES[effort.grade] : 'bg-slate-800 text-slate-300'}`}
             >
@@ -259,20 +264,27 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenDetails}
+            className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-sky-300 md:hidden"
+          >
+            All details
+          </button>
           <a
             href={streetViewUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-sky-300 transition hover:border-sky-500/60 hover:text-sky-200"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-sky-300 transition md:min-h-0 hover:border-sky-500/60 hover:text-sky-200"
           >
-            <span>Open in Google Street View</span>
+            <span>Street View</span>
             <ExternalLink className="h-3 w-3" />
           </a>
 
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
+            className="hidden md:inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white"
             aria-expanded={!collapsed}
           >
             {collapsed ? (
@@ -290,11 +302,11 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
         </div>
       </div>
 
-      {!collapsed && (
-        <div className="px-4 py-2.5">
+      {(phone || !collapsed) && (
+        <div className="flex flex-col px-4 pb-4 md:block md:py-2.5">
           {/* Destination Tabs & Direction Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1">
+          <div className="min-w-0 md:flex md:flex-wrap md:items-center md:justify-between md:gap-2">
+            <div className="chip-row -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:gap-1 md:overflow-visible md:px-0">
               {[{ id: campus.id, label: campus.shortName }, ...PRESET_TABS].map((tab) => {
                 const isActive = selectedDestinationId === tab.id;
                 const displayLabel =
@@ -309,7 +321,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => onSelectDestination(tab.id)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                       isActive
                         ? 'bg-sky-500 text-slate-950 font-semibold shadow-sm'
                         : 'bg-slate-900 text-slate-300 ring-1 ring-slate-800 hover:bg-slate-800'
@@ -324,7 +336,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
                 type="button"
                 title={customDestination ? 'Tap again to move the pin' : 'Place a destination on the map'}
                 onClick={handleCustomTabClick}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                   selectedDestinationId === 'custom-pin' || pinDropMode === 'destination'
                     ? 'bg-rose-500 text-white font-semibold shadow-sm'
                     : 'bg-slate-900 text-slate-300 ring-1 ring-slate-800 hover:bg-slate-800'
@@ -343,7 +355,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
             </div>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300">
+          <div className="order-3 mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 md:mt-2">
             {/* Outbound / Return Toggle */}
             <div className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
               <button
@@ -408,7 +420,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
           {/* Interactive SVG Elevation Chart */}
           <div
             ref={chartContainerRef}
-            className="relative mt-2 w-full rounded-xl border border-slate-800/90 bg-slate-900/70"
+            className="relative order-2 mt-3 w-full rounded-xl border md:mt-2 md:border border-slate-800/90 bg-slate-900/70"
           >
             {!noHeights && chartGeometry && chartGeometry.plotted.length >= 2 ? (
               <svg
@@ -571,8 +583,8 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
           </div>
 
           {/* Metrics Strip */}
-          <div className="mt-2 grid grid-cols-3 gap-2 text-center md:grid-cols-7">
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
+          <div className="order-1 mt-3 grid grid-cols-4 gap-1.5 text-center md:mt-2 md:grid-cols-7 md:gap-2">
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">Distance</div>
               <div className="font-mono text-xs font-bold text-white">
                 {directional ? `${Math.round(directional.distanceM)}m` : '—'}
@@ -580,7 +592,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               {compareView && <div className="font-mono text-xs text-violet-300">{Math.round(compareView.distanceM)}m</div>}
             </div>
 
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">Walk Time</div>
               <div className="font-mono text-xs font-bold text-white">
                 {directional ? `${walkMin} min` : '—'}
@@ -588,7 +600,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               {compareView && <div className="font-mono text-xs text-violet-300">{Math.max(1, Math.round(compareView.durationSec / 60))} min</div>}
             </div>
 
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">Ascent</div>
               <div className="font-mono text-xs font-bold text-amber-300">
                 {directional && !noHeights ? `+${Math.round(directional.ascentM)}m` : '—'}
@@ -596,7 +608,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               {compareView && <div className="font-mono text-xs text-violet-300">+{Math.round(compareView.ascentM)}m</div>}
             </div>
 
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">Descent</div>
               <div className="font-mono text-xs font-bold text-emerald-300">
                 {directional && !noHeights ? `-${Math.round(directional.descentM)}m` : '—'}
@@ -604,7 +616,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               {compareView && <div className="font-mono text-xs text-violet-300">-{Math.round(compareView.descentM)}m</div>}
             </div>
 
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">Peak Grade</div>
               <div className="font-mono text-xs font-bold text-white">
                 {directional && !noHeights ? `${directional.peakGradePct.toFixed(1)}%` : '—'}
@@ -612,7 +624,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               {compareView && <div className="font-mono text-xs text-violet-300">{compareView.peakGradePct.toFixed(1)}%</div>}
             </div>
 
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">Steep &gt;6%</div>
               <div className="font-mono text-xs font-bold text-orange-300">
                 {directional && !noHeights ? `${Math.round(directional.steepDistance6PctM)}m` : '—'}
@@ -620,8 +632,8 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               {compareView && <div className="font-mono text-xs text-violet-300">{Math.round(compareView.steepDistance6PctM)}m</div>}
             </div>
 
-            <div className="rounded-lg bg-slate-900/90 px-2 py-1 ring-1 ring-slate-800">
-              <div className="text-xs text-slate-400">Immediate 150m</div>
+            <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
+              <div className="text-xs text-slate-400">First 150m</div>
               <div className="font-mono text-xs font-bold text-sky-300">
                 {effort ? `${effort.immediate150mMaxPct.toFixed(1)}%` : '—'}
               </div>

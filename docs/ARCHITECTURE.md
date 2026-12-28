@@ -32,6 +32,8 @@ flowchart LR
 | `src/components/TerrainMap3D.tsx` | Map, layers, routes and walk-through view |
 | `src/components/ApartmentSidebar.tsx` | Apartment list, filters and details |
 | `src/components/ElevationProfilePanel.tsx` | Elevation chart and route controls |
+| `src/components/Sheet.tsx` | One panel in two forms: a draggable bottom sheet on a phone, a side panel on a computer |
+| `src/lib/sheet.ts` | Decides where a dragged sheet comes to rest |
 | `src/lib/network.ts` | Walking network and step-free routing |
 | `src/lib/gradient.ts` | Slope bands, elevation profiles and effort score |
 | `src/lib/routing.ts` | Backup routing outside the bundled network |
@@ -99,7 +101,11 @@ Hidden fields are still in the site's code. See [Privacy](PRIVACY.md).
 - Never route over mapped steps.
 - Show missing or uncertain data as uncertain, never as good news.
 - Request area-wide data from public services, so an apartment address isn't sent.
-- Keep the app usable on a phone.
+- The phone layout is used below 768 px wide or 500 px high, so it also covers a phone on its side, where sheets become a column at the left. The rule is in `tailwind.config.js` (`md`), `src/components/Sheet.tsx` and `src/index.css`; change all three together.
+- Keep the app usable on a phone:
+  - Show one sheet at a time, and open it no taller than about half the screen.
+  - Let people close a sheet by its button, a swipe down, a tap on the map or a second tap on its tab.
+  - Make touch targets at least 44 px high, and form text at least 16 px so an iPhone doesn't zoom in.
 - Keep private information out of public exports.
 
 ## Tests

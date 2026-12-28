@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Waves, X } from 'lucide-react';
+import { ExternalLink, Waves } from 'lucide-react';
+import { LIST_DETENTS, Sheet, SIDE_PANEL, type ListSheet } from './Sheet';
 import { findingText, FLOOD_LEVEL, FLOOD_STYLE, loadFlood, type FloodData, type FloodLevel, type FloodResult } from '../lib/flood';
 
 export function useFlood() {
@@ -55,7 +56,8 @@ export const FloodPanel: React.FC<{
   selectedId: string;
   onSelect: (id: string) => void;
   onClose: () => void;
-}> = ({ apartments, results, ready, failed, onRetry, selectedId, onSelect, onClose }) => {
+  sheet: ListSheet;
+}> = ({ apartments, results, ready, failed, onRetry, selectedId, onSelect, onClose, sheet }) => {
   const rows = useMemo(
     () =>
       apartments
@@ -72,18 +74,19 @@ export const FloodPanel: React.FC<{
     [apartments, results],
   );
   return (
-    <section
-      aria-label="Flood maps"
-      className="absolute inset-x-0 bottom-0 z-10 flex max-h-[42%] flex-col rounded-t-2xl border border-slate-700 bg-slate-950/95 text-slate-100 shadow-2xl md:bottom-3 md:left-3 md:right-auto md:top-[7.75rem] md:max-h-none md:w-80 md:rounded-xl"
+    <Sheet
+      {...sheet}
+      detents={LIST_DETENTS}
+      label="Flood maps"
+      title="Flood maps"
+      closeLabel="Hide flood maps"
+      onClose={onClose}
+      desktopClass={SIDE_PANEL}
+      desktopHeader
+      desktopBodyClass="min-h-0 flex-1 overflow-y-auto"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-3 py-2">
-        <h2 className="text-sm font-bold">Flood maps</h2>
-        <button type="button" onClick={onClose} aria-label="Hide flood maps" className="flex h-8 w-8 items-center justify-center rounded hover:bg-slate-800">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
       {ready && (
-        <ul aria-label="Colour key" className="flex flex-wrap gap-x-3 gap-y-1 border-b border-slate-800 px-3 py-2 text-[11px] text-slate-300">
+        <ul aria-label="Colour key" className="flex flex-wrap gap-x-3 gap-y-1 border-b border-slate-800 px-4 py-2 md:px-3 text-[11px] text-slate-300">
           {Object.entries(FLOOD_STYLE).map(([kind, s]) => (
             <li key={kind} className="flex items-center gap-1.5">
               <span className={`w-3.5 rounded-sm ring-1 ring-white/70 ${kind === 'flow' ? 'h-1' : 'h-2.5'}`} style={{ backgroundColor: s.color }} aria-hidden />
@@ -102,14 +105,14 @@ export const FloodPanel: React.FC<{
       ) : !ready ? (
         <p role="status" className="p-3 text-sm text-slate-400">Loading…</p>
       ) : (
-        <ul className="min-h-0 flex-1 divide-y divide-slate-800 overflow-y-auto">
+        <ul className="divide-y divide-slate-800">
           {rows.map((a) => (
             <li key={a.id}>
               <button
                 type="button"
                 aria-pressed={selectedId === a.id}
                 onClick={() => onSelect(a.id)}
-                className={`w-full px-3 py-2 text-left hover:bg-slate-800/80 ${selectedId === a.id ? 'bg-sky-950' : ''}`}
+                className={`w-full px-4 py-2 md:px-3 text-left hover:bg-slate-800/80 ${selectedId === a.id ? 'bg-sky-950' : ''}`}
               >
                 <span className="block text-sm font-semibold">{a.name}</span>
                 <span className={`block text-xs ${FLOOD_LEVEL[a.r.level].style}`}>{FLOOD_LEVEL[a.r.level].label}</span>
@@ -140,6 +143,6 @@ export const FloodPanel: React.FC<{
           </li>
         </ul>
       )}
-    </section>
+    </Sheet>
   );
 };

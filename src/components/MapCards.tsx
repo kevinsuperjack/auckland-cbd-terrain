@@ -1,24 +1,39 @@
 import React from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { FIELD_NOTE, type Volcano } from '../data/volcanoes';
+import { Sheet } from './Sheet';
 import { googleMapsUrl, walkMinutes, type PlaceResult } from '../lib/places';
 
 export const CARD =
-  'absolute bottom-3 left-2 right-2 z-20 rounded-xl border border-slate-700 bg-slate-950/95 p-3 text-sm text-slate-100 shadow-xl md:bottom-12 md:left-auto md:right-14 md:w-72';
+  'absolute bottom-12 right-14 z-20 flex max-h-[calc(100%-11rem)] w-72 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-950/95 text-sm text-slate-100 shadow-xl';
 const PRIMARY = 'flex min-h-[36px] items-center rounded-lg bg-sky-600 px-3 text-xs font-semibold hover:bg-sky-500';
 const SECONDARY =
   'flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 px-3 text-xs font-semibold hover:bg-slate-800';
 
-const Header: React.FC<{ title: string; sub: string; onClose: () => void }> = ({ title, sub, onClose }) => (
-  <div className="flex items-start justify-between gap-2">
-    <div className="min-w-0">
-      <h2 className="font-bold">{title}</h2>
-      <p className="text-xs text-slate-400 first-letter:uppercase">{sub}</p>
-    </div>
-    <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-slate-800">
-      <X className="h-4 w-4" />
-    </button>
-  </div>
+/** Details of one thing on the map: a small card on a computer, a swipe-away sheet on a phone */
+export const MapCard: React.FC<{
+  label: string;
+  title: React.ReactNode;
+  sub?: React.ReactNode;
+  onClose: () => void;
+  /** A hover preview: the mouse passes through it and there is nothing to close */
+  preview?: boolean;
+  children: React.ReactNode;
+}> = ({ label, title, sub, onClose, preview = false, children }) => (
+  <Sheet
+    label={label}
+    title={title}
+    sub={sub}
+    closeLabel="Close"
+    onClose={onClose}
+    z="z-[31]"
+    desktopClass={`${CARD} ${preview ? 'pointer-events-none' : ''}`}
+    desktopHeader
+    desktopClose={!preview}
+    desktopBodyClass="min-h-0 overflow-y-auto"
+  >
+    <div className="px-4 pb-4 pt-1 text-sm md:p-3">{children}</div>
+  </Sheet>
 );
 
 export const PlaceCard: React.FC<{
@@ -27,8 +42,7 @@ export const PlaceCard: React.FC<{
   onClose: () => void;
   onRoute: () => void;
 }> = ({ place, fromName, onClose, onRoute }) => (
-  <section aria-label="Place details" className={CARD}>
-    <Header title={place.name} sub={place.kind} onClose={onClose} />
+  <MapCard label="Place details" title={place.name} sub={<span className="block truncate first-letter:uppercase">{place.kind}</span>} onClose={onClose}>
     {place.address && <p className="mt-1">{place.address}</p>}
     <p className="mt-1 text-sky-200">
       {place.walkM === null
@@ -57,13 +71,12 @@ export const PlaceCard: React.FC<{
         </a>
       )}
     </div>
-  </section>
+  </MapCard>
 );
 
 export const VolcanoCard: React.FC<{ volcano: Volcano; onClose: () => void }> = ({ volcano, onClose }) => (
-  <section aria-label="Volcano details" className={`${CARD} max-h-[60%] overflow-y-auto md:max-h-[calc(100%-11rem)]`}>
-    <Header title={volcano.name} sub={`${volcano.hidden ? 'Hidden' : 'Still visible'} · ${volcano.age} old`} onClose={onClose} />
-    <p className="mt-2">{volcano.summary}</p>
+  <MapCard label="Volcano details" title={volcano.name} sub={`${volcano.hidden ? 'Hidden' : 'Still visible'} · ${volcano.age} old`} onClose={onClose}>
+    <p>{volcano.summary}</p>
     <h3 className="mt-2 text-xs font-bold text-red-300">What it erupted</h3>
     <p>{volcano.erupted}</p>
     <h3 className="mt-2 text-xs font-bold text-red-300">What is there now</h3>
@@ -79,5 +92,5 @@ export const VolcanoCard: React.FC<{ volcano: Volcano; onClose: () => void }> = 
         </li>
       ))}
     </ul>
-  </section>
+  </MapCard>
 );

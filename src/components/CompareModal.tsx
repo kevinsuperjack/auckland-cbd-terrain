@@ -199,7 +199,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
   return (
     <div
-      className="compare-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="compare-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-3 backdrop-blur-sm md:items-center md:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Apartment Terrain & Effort Comparison"
@@ -208,25 +208,25 @@ export const CompareModal: React.FC<CompareModalProps> = ({
       <div
         ref={sheetRef}
         tabIndex={-1}
-        className="compare-modal-sheet outline-none flex max-h-[90vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="compare-modal-sheet outline-none flex h-full w-full max-w-7xl flex-col overflow-hidden rounded-t-[20px] border md:h-auto md:max-h-[90vh] md:rounded-2xl border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-800 py-2 pl-4 pr-2 md:px-5 md:py-4">
           <div>
             <h2 className="text-base font-bold text-white">
-              {buildings ? 'Building' : 'Apartment'} Terrain &amp; Commute Comparison ({apartments.length})
+              Compare {apartments.length} {buildings ? 'buildings' : 'apartments'}
             </h2>
             <p className="text-xs text-slate-400">
-              Click any column header to sort, or an apartment to focus that apartment in 3D.
+              Pick a heading to sort, or a name to see it on the map.
             </p>
           </div>
 
-          <div className="no-print flex flex-wrap items-center gap-2">
+          <div className="no-print flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={onExportCsv}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+              className="hidden items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:flex"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
               Export CSV
@@ -235,7 +235,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             <button
               type="button"
               onClick={onExportJson}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+              className="hidden items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:flex"
             >
               <Download className="h-3.5 w-3.5 text-sky-400" />
               Export JSON
@@ -244,7 +244,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700"
+              className="hidden items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:flex"
             >
               <Printer className="h-3.5 w-3.5 text-amber-300" />
               Print
@@ -254,7 +254,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close comparison modal"
-              className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-800 text-slate-200 transition hover:bg-slate-700 hover:text-white md:h-9 md:w-9"
             >
               <X className="h-4 w-4" />
             </button>
@@ -263,15 +263,15 @@ export const CompareModal: React.FC<CompareModalProps> = ({
 
         {/* Table */}
         <div className="flex-1 overflow-auto">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-full min-w-[68rem] border-collapse print:min-w-0 md:min-w-0 text-left text-xs">
             <thead className="sticky top-0 z-10 bg-slate-950/95 text-xs uppercase tracking-wider text-slate-400">
               <tr>
-                {columns.map((c) => (
+                {columns.map((c, i) => (
                   <th
                     key={c.id}
                     scope="col"
                     aria-sort={sortCol === c.id ? (sortAsc ? 'ascending' : 'descending') : undefined}
-                    className="border-b border-slate-800 px-1 py-1"
+                    className={`border-b border-slate-800 px-1 py-1 ${i === 0 ? 'sticky left-0 z-10 bg-slate-950' : ''}`}
                   >
                     <button
                       type="button"
@@ -310,7 +310,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       isSelected ? 'bg-sky-950/40' : ''
                     }`}
                   >
-                    <td className="px-4 py-3">
+                    <td className={`sticky left-0 min-w-[8.5rem] max-w-[10rem] px-4 py-3 md:max-w-none ${isSelected ? 'bg-sky-950' : 'bg-slate-900'}`}>
                       <button type="button" className="text-left font-semibold text-white hover:underline">
                         {apt.name}
                       </button>

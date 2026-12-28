@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bike, Footprints, Mountain, Search, Waves, X } from 'lucide-react';
 import { childcareAsPlace, loadChildcare } from '../lib/childcare';
+import { LIST_DETENTS, Sheet, SIDE_PANEL, type ListSheet } from './Sheet';
 import type { StreetNetwork } from '../lib/network';
 import { snapAddress } from '../lib/network';
 import {
@@ -96,12 +97,13 @@ export const PlacesBar: React.FC<{
   onToggleBikes: () => void;
   floodOn: boolean;
   onToggleFlood: () => void;
-  onInteract: () => void;
+  /** `searching` is false when the search was just cleared */
+  onInteract: (searching: boolean) => void;
 }> = ({ places, volcanoesOn, onToggleVolcanoes, bikesOn, onToggleBikes, floodOn, onToggleFlood, onInteract }) => {
   const { filter, setFilter } = places;
   const choose = (id: PlaceCategory) => {
     setFilter({ ...EMPTY_FILTER, category: filter.category === id ? null : id, maxMinutes: filter.maxMinutes });
-    onInteract();
+    onInteract(filter.category !== id);
   };
   return (
     <div className="flex w-full flex-col gap-2">
@@ -112,8 +114,12 @@ export const PlacesBar: React.FC<{
           value={filter.query}
           onChange={(e) => {
             setFilter({ ...filter, query: e.target.value });
-            onInteract();
+            onInteract(e.target.value.trim().length >= 2 || filter.category !== null);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur(); // puts the phone keyboard away
+          }}
+          enterKeyHint="search"
           placeholder="Search places, e.g. sushi"
           aria-label="Search places near the selected apartment"
           className="h-11 w-full rounded-xl border border-slate-700/80 bg-slate-950/90 pl-9 pr-10 text-sm text-slate-100 placeholder-slate-400 shadow-xl"
@@ -123,10 +129,10 @@ export const PlacesBar: React.FC<{
             type="button"
             onClick={() => {
               places.clear();
-              onInteract();
+              onInteract(false);
             }}
             aria-label="Clear place search"
-            className="absolute right-0 top-0 flex h-11 w-10 items-center justify-center text-slate-300 hover:text-white"
+            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-slate-300 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -141,15 +147,15 @@ export const PlacesBar: React.FC<{
         className="chip-row pointer-events-auto -mx-3 flex max-w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 py-1"
       >
         <button type="button" aria-pressed={bikesOn} onClick={onToggleBikes} className={chip(bikesOn)}>
-          <Bike className="h-3.5 w-3.5 text-teal-700" aria-hidden />
+          <Bike className={`h-3.5 w-3.5 ${bikesOn ? '' : 'text-teal-300'}`} aria-hidden />
           Bike lanes
         </button>
         <button type="button" aria-pressed={floodOn} onClick={onToggleFlood} className={chip(floodOn)}>
-          <Waves className="h-3.5 w-3.5 text-blue-700" aria-hidden />
+          <Waves className={`h-3.5 w-3.5 ${floodOn ? '' : 'text-blue-300'}`} aria-hidden />
           Flood maps
         </button>
         <button type="button" aria-pressed={volcanoesOn} onClick={onToggleVolcanoes} className={chip(volcanoesOn)}>
-          <Mountain className="h-3.5 w-3.5 text-red-600" aria-hidden />
+          <Mountain className={`h-3.5 w-3.5 ${volcanoesOn ? '' : 'text-red-300'}`} aria-hidden />
           Volcanoes
         </button>
         {PLACE_CATEGORIES.map((c) => (
@@ -171,7 +177,7 @@ export const PlacesBar: React.FC<{
 
 const chip = (on: boolean) =>
   `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold shadow-md ${
-    on ? 'border-sky-300 bg-sky-200 text-slate-950' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
+    on ? 'border-sky-300 bg-sky-300 text-slate-950' : 'border-slate-700/80 bg-slate-950/90 text-slate-100 hover:bg-slate-800'
   }`;
 
 export const PlacesResults: React.FC<{
@@ -181,26 +187,28 @@ export const PlacesResults: React.FC<{
   /** Another details card is open, so the phone sheet steps aside */
   covered: boolean;
   onSelect: (id: string) => void;
-}> = ({ places, fromName, selectedId, covered, onSelect }) => {
+  onClose: () => void;
+  sheet: ListSheet;
+}> = ({ places, fromName, selectedId, covered, onSelect, onClose, sheet }) => {
   const { filter, setFilter, results, kinds } = places;
   if (!places.active) return null;
   const title = PLACE_CATEGORIES.find((c) => c.id === filter.category)?.label ?? 'Places';
   return (
-    <section
-      aria-label="Place results"
-      className={`${selectedId || covered ? 'hidden md:flex [@media(max-height:500px)]:!hidden' : 'flex'} absolute inset-x-0 bottom-0 z-10 max-h-[46%] flex-col rounded-t-2xl border border-slate-700 bg-slate-950/95 text-slate-100 shadow-2xl md:bottom-3 md:left-3 md:right-auto md:top-[7.75rem] md:max-h-none md:w-80 md:rounded-xl`}
+    <Sheet
+      {...sheet}
+      open={sheet.open && !selectedId && !covered}
+      detents={LIST_DETENTS}
+      label="Place results"
+      title={<span aria-live="polite">{places.loading ? 'Loading places…' : `${results.length} ${title.toLowerCase()}`}</span>}
+      sub={`Step-free walk from ${fromName}`}
+      closeLabel="Close place results"
+      onClose={onClose}
+      desktopClass={`${SIDE_PANEL} ${selectedId || covered ? '[@media(max-height:500px)]:!hidden' : ''}`}
+      desktopHeader
+      desktopBodyClass="min-h-0 flex-1 overflow-y-auto"
     >
-      <div className="border-b border-slate-800 px-3 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold" aria-live="polite">
-            {places.loading ? 'Loading places…' : `${results.length} ${title.toLowerCase()}`}
-          </h2>
-          <button type="button" onClick={places.clear} aria-label="Close place results" className="flex h-8 w-8 items-center justify-center rounded hover:bg-slate-800">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <p className="truncate text-xs text-slate-400">Step-free walk from {fromName}</p>
-        <div className="mt-1.5 flex gap-2">
+      <div className="border-b border-slate-800 px-4 py-2 md:px-3">
+        <div className="flex gap-2">
           <select
             value={filter.maxMinutes}
             onChange={(e) => setFilter({ ...filter, maxMinutes: Number(e.target.value) })}
@@ -237,13 +245,13 @@ export const PlacesResults: React.FC<{
           </button>
         </div>
       ) : (
-        <ul className="min-h-0 flex-1 divide-y divide-slate-800 overflow-y-auto">
+        <ul className="divide-y divide-slate-800">
           {results.slice(0, LIST_LIMIT).map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => onSelect(p.id)}
-                className={`flex w-full items-start justify-between gap-3 px-3 py-2 text-left hover:bg-slate-800/80 ${selectedId === p.id ? 'bg-sky-950' : ''}`}
+                className={`flex w-full items-start justify-between gap-3 px-4 py-2 md:px-3 text-left hover:bg-slate-800/80 ${selectedId === p.id ? 'bg-sky-950' : ''}`}
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{p.name}</span>
@@ -273,6 +281,6 @@ export const PlacesResults: React.FC<{
           )}
         </ul>
       )}
-    </section>
+    </Sheet>
   );
 };

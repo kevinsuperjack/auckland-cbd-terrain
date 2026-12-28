@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apartments as privateApartments } from 'virtual:private-data';
 import destinationsData from './data/destinations.json';
+import { getDirectionalProfile } from './lib/gradient';
+import { isSideways, LIST_DETENTS, PEEK_PX, Sheet, useIsPhone, type ListSheet } from './components/Sheet';
+import type { Detent } from './lib/sheet';
 import type {
   Apartment,
   ApartmentEffortSummary,
@@ -50,9 +53,9 @@ import { parseBikeLanes, type BikeLanes } from './lib/bikeLanes';
 import { PlaceCard, VolcanoCard } from './components/MapCards';
 import { VOLCANOES } from './data/volcanoes';
 import { ApartmentSidebar } from './components/ApartmentSidebar';
-import { ElevationProfilePanel } from './components/ElevationProfilePanel';
+import { ElevationProfilePanel, GRADE_PILL_CLASSES } from './components/ElevationProfilePanel';
 import { CompareModal } from './components/CompareModal';
-import { List, PanelLeftOpen, Map as MapIcon, Route as RouteIcon } from 'lucide-react';
+import { List, PanelLeftOpen, Play, Map as MapIcon, Route as RouteIcon } from 'lucide-react';
 
 /** The user's own listings: empty in a normal build, see vite.config.ts */
 const INITIAL_APARTMENTS: Apartment[] = privateApartments;
@@ -147,6 +150,26 @@ function downloadTextFile(filename: string, content: string, mimeType: string): 
   URL.revokeObjectURL(url);
 }
 
+const PANEL_DETENTS: Detent[] = ['half', 'full'];
+
+/** iPhones slide the keyboard over the page, so sheets need to know how much of it is covered */
+function useKeyboardInset() {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const covered = vv.scale > 1.01 ? 0 : window.innerHeight - vv.height - vv.offsetTop;
+      document.documentElement.style.setProperty('--keyboard', `${covered > 120 ? Math.round(covered) : 0}px`);
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+}
+
 export function App(): React.ReactElement {
   const [mine, setMine] = useState<Apartment[]>(INITIAL_APARTMENTS);
   const [list, setList] = useState<ListSource>(INITIAL_LIST);
@@ -190,7 +213,17 @@ export function App(): React.ReactElement {
     INITIAL_CHOICES.find((a) => a.id === PARAMS.get('vs'))?.id ?? '',
   );
   const [walking, setWalking] = useState<boolean>(false);
+  const phone = useIsPhone();
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('map');
+  const mobilePanelRef = useRef(mobilePanel);
+  mobilePanelRef.current = mobilePanel;
+  const [listDetent, setListDetent] = useState<Detent>('half');
+  const [routeDetent, setRouteDetent] = useState<Detent>('peek');
+  /** Bike lanes, flood maps and place results share one sheet position */
+  const [browseDetent, setBrowseDetent] = useState<Detent>('half');
+  const [detailsFor, setDetailsFor] = useState<{ id: string } | null>(null);
   const [network, setNetwork] = useState<StreetNetwork | null>(null);
   const [networkStatus, setNetworkStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [hoveredPoint, setHoveredPoint] = useState<ElevationPoint | null>(null);
@@ -475,21 +508,40 @@ export function App(): React.ReactElement {
     window.history.replaceState({}, '', url.toString());
   }, [activeApartment, selectedDestinationId, campusId, showingBuildings, customDestination, direction, preference, compareApartment]);
 
-  const handleSelectApartment = useCallback((id: string) => {
+  const pickApartment = useCallback((id: string) => {
     setList(isBuildingId(id) ? 'buildings' : 'mine');
     setSelectedApartmentId(id);
-    setMobilePanel((p) => (p === 'list' ? 'route' : p));
   }, []);
+  /** Phone: the route sheet comes up small, so the map stays in view */
+  const showRouteSummary = useCallback(() => {
+    if (!phoneRef.current) return; // on a computer the route is always in view, and an open card can stay
+    if (mobilePanelRef.current !== 'route') setRouteDetent('peek');
+    setMobilePanel('route');
+    setBrowseDetent('peek');
+    setSelectedPlaceId('');
+    setSelectedVolcanoId('');
+  }, []);
+  const handleSelectApartment = useCallback((id: string) => {
+    pickApartment(id);
+    showRouteSummary();
+  }, [pickApartment, showRouteSummary]);
 
   const handleChangePinDropMode = useCallback((mode: PinDropMode) => {
     setPinDropMode(mode);
     if (mode !== 'none') setMobilePanel('map');
   }, []);
 
+  /** A destination tapped on the map: on a phone nothing else would show that it worked */
+  const handlePickDestination = useCallback((id: string) => {
+    setSelectedDestinationId(id);
+    showRouteSummary();
+  }, [showRouteSummary]);
+
   const handleStartWalk = useCallback((next: boolean) => {
     setWalking(next);
     if (next) setMobilePanel('map');
-  }, []);
+    else if (mobilePanelRef.current === 'map') showRouteSummary(); // unless another sheet was opened during the walk
+  }, [showRouteSummary]);
 
   const handleSetDestinationAt = useCallback((lng: number, lat: number, name: string) => {
     setCustomDestination(customPin(lng, lat, name));
@@ -536,9 +588,9 @@ export function App(): React.ReactElement {
       handleSetDestinationAt(c.lng, c.lat, c.name);
       const home = everythingRef.current.find((a) => a.id === apartmentId);
       setShowPoints([...(home ? [[home.lng, home.lat] as [number, number]] : []), [c.lng, c.lat]]);
-      setMobilePanel('route');
+      showRouteSummary();
     },
-    [handleSetDestinationAt],
+    [handleSetDestinationAt, showRouteSummary],
   );
 
   const measureRoute = useCallback(
@@ -623,6 +675,8 @@ export function App(): React.ReactElement {
     [mineFlood, buildingFlood.values],
   );
 
+  useKeyboardInset();
+
   const places = usePlaces(network, activeApartment);
   const selectedPlace = useMemo(
     () => places.all.find((p) => p.id === selectedPlaceId) ?? null,
@@ -631,10 +685,12 @@ export function App(): React.ReactElement {
   const selectedVolcano = VOLCANOES.find((v) => v.id === selectedVolcanoId) ?? null;
 
   const handleSelectPlace = useCallback((id: string) => {
+    if (id) setMobilePanel('map');
     setSelectedPlaceId(id);
     setSelectedVolcanoId('');
   }, []);
   const handleSelectVolcano = useCallback((id: string) => {
+    if (id) setMobilePanel('map');
     setSelectedVolcanoId(id);
     setSelectedPlaceId('');
   }, []);
@@ -667,6 +723,7 @@ export function App(): React.ReactElement {
         setList('mine');
         setSelectedApartmentId(id);
         setPinDropMode('none');
+        showRouteSummary();
         return;
       }
 
@@ -674,9 +731,10 @@ export function App(): React.ReactElement {
         setCustomDestination(customPin(lng, lat, ''));
         setSelectedDestinationId('custom-pin');
         setPinDropMode('none');
+        showRouteSummary();
       }
     },
-    [pinDropMode],
+    [pinDropMode, showRouteSummary],
   );
 
   const exportRows = useMemo(
@@ -710,12 +768,89 @@ export function App(): React.ReactElement {
     );
   }, [exportRows, publicMode]);
 
+  const closePanel = () => setMobilePanel('map');
+  /** `up` is false when a layer or search was just turned off: a list underneath must not spring open */
+  const openBrowse = (up = true) => {
+    setMobilePanel('map');
+    setBrowseDetent(up ? 'half' : 'peek');
+  };
+  const cardOpen = selectedPlace !== null || selectedVolcano !== null;
+  const browsing = showBikes || showFlood || places.active;
+  const browseSheet: ListSheet = { open: mobilePanel === 'map', detent: browseDetent, onDetent: setBrowseDetent };
+
+  /** Tapping the open tab puts its sheet away; Map puts everything away */
+  const handleTab = (id: MobilePanel) => {
+    handleSelectPlace('');
+    if (id === 'map') {
+      setMobilePanel('map');
+      setBrowseDetent('peek');
+      return;
+    }
+    const setDetent = id === 'list' ? setListDetent : setRouteDetent;
+    if (mobilePanel === id && (id === 'list' || routeDetent !== 'peek')) {
+      setMobilePanel('map');
+      return;
+    }
+    setDetent('half');
+    setBrowseDetent('peek');
+    setMobilePanel(id);
+  };
+
+  /** The map answers a tap by putting away whatever covers it, the way a phone map does */
+  const handleMapTap = () => {
+    if (!phone) return false;
+    if (mobilePanel === 'list') {
+      setMobilePanel('map');
+      return true;
+    }
+    if (mobilePanel === 'route') {
+      if (routeDetent === 'peek') {
+        setMobilePanel('map');
+        return false;
+      }
+      setRouteDetent('peek');
+      return true;
+    }
+    if (browsing && browseDetent !== 'peek') {
+      setBrowseDetent('peek');
+      return !cardOpen;
+    }
+    return false;
+  };
+
+  const phoneInset = (() => {
+    if (!phone) return 0;
+    const half = isSideways() ? 0 : (window.innerHeight - 56) * 0.52;
+    if (mobilePanel !== 'map') return mobilePanel === 'route' && routeDetent === 'peek' ? PEEK_PX : half;
+    if (cardOpen) return isSideways() ? 0 : 240;
+    if (browsing) return browseDetent === 'peek' ? PEEK_PX : half;
+    return 0;
+  })();
+
+  const routeSummary = (() => {
+    if (!activeRoute) return routeLoading ? 'Finding a route…' : 'No route yet';
+    const walk = getDirectionalProfile(activeRoute, direction);
+    const to = resolvedDestination?.shortName ?? '';
+    return `${Math.max(1, Math.round(walk.durationSec / 60))} min ${direction === 'return' ? 'home from' : 'to'} ${to}, ${Math.round(walk.distanceM)} m`;
+  })();
+
   const activeEffort = activeApartment ? effortByApartmentId[activeApartment.id] ?? null : null;
 
   return (
     <div className="app-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-950 text-slate-100 md:flex-row">
-      <div
-        className={`${mobilePanel === 'list' ? 'flex' : 'hidden'} no-print absolute inset-x-0 bottom-14 top-[22dvh] z-30 overflow-hidden rounded-t-2xl shadow-2xl ${sidebarOpen ? 'md:flex' : 'md:hidden'} md:static md:rounded-none md:shadow-none`}
+      <Sheet
+        label="Apartments"
+        title={showingBuildings ? 'Apartment buildings' : 'My apartments'}
+        sub={`Walks and slopes to ${campusDestination.shortName}`}
+        closeLabel="Close apartments"
+        onClose={closePanel}
+        open={mobilePanel === 'list'}
+        detent={listDetent}
+        detents={PANEL_DETENTS}
+        onDetent={setListDetent}
+        z="z-[32]"
+        desktopClass={`no-print overflow-hidden ${sidebarOpen ? 'flex' : 'hidden'}`}
+        desktopBodyClass="contents"
       >
       <ApartmentSidebar
         apartments={apartments}
@@ -734,6 +869,7 @@ export function App(): React.ReactElement {
         publicMode={publicMode}
         pinDropMode={pinDropMode}
         onSelectApartment={handleSelectApartment}
+        onPickImported={pickApartment}
         onAddCustomApartments={handleAddCustomApartments}
         onChangePinDropMode={handleChangePinDropMode}
         onTogglePublicMode={handleTogglePublicMode}
@@ -752,11 +888,12 @@ export function App(): React.ReactElement {
           handleSelectPlace('');
           handleSelectVolcano('');
           places.clear();
-          setMobilePanel('map');
+          openBrowse();
         }}
         onOpenViewings={() => setViewingsOpen(true)}
+        details={detailsFor}
       />
-      </div>
+      </Sheet>
 
       <main className="no-print relative flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 md:min-h-[38dvh]">
@@ -777,7 +914,7 @@ export function App(): React.ReactElement {
             pinDropMode={pinDropMode}
             publicMode={publicMode}
             onSelectApartment={handleSelectApartment}
-            onSelectDestination={setSelectedDestinationId}
+            onSelectDestination={handlePickDestination}
             onChangeExaggeration={setExaggeration}
             onToggleBuildings={() => setShowBuildings((b) => !b)}
             onToggleSlopeHeatmap={() => setShowSlopeHeatmap((s) => !s)}
@@ -787,7 +924,10 @@ export function App(): React.ReactElement {
             walking={walking}
             onWalkingChange={handleStartWalk}
             onHoverPoint={setHoveredPoint}
-            onSetDestinationAt={handleSetDestinationAt}
+            onSetDestinationAt={(lng, lat, name) => {
+              handleSetDestinationAt(lng, lat, name);
+              showRouteSummary();
+            }}
             measureRoute={measureRoute}
             places={places.results}
             placesKey={places.viewKey}
@@ -800,6 +940,15 @@ export function App(): React.ReactElement {
             bikeLanes={showBikes ? bikeLanes : null}
             flood={showFlood ? flood.data : null}
             selectedBikeLane={selectedBikeLane}
+            phoneInset={phoneInset}
+            phonePanelOpen={phone && mobilePanel !== 'map'}
+            fitRoute={phone && mobilePanel === 'route' && routeDetent !== 'peek'}
+            onMapTap={handleMapTap}
+            onOpenMapSheet={() => {
+              setMobilePanel('map');
+              setBrowseDetent('peek');
+              handleSelectPlace('');
+            }}
             toolbarStart={
               !sidebarOpen && (
                 <button
@@ -819,21 +968,27 @@ export function App(): React.ReactElement {
                 volcanoesOn={showVolcanoes}
                 onToggleVolcanoes={() => {
                   setShowVolcanoes((v) => !v);
+                  setMobilePanel('map');
                   handleSelectVolcano('');
                 }}
                 bikesOn={showBikes}
                 onToggleBikes={() => {
                   handleShowBikes(!showBikes);
+                  openBrowse(!showBikes);
                   handleSelectPlace('');
                   places.clear(); // the two lists use the same space
                 }}
                 floodOn={showFlood}
                 onToggleFlood={() => {
                   handleShowFlood(!showFlood);
+                  openBrowse(!showFlood);
                   handleSelectPlace('');
                   places.clear();
                 }}
-                onInteract={() => handleSelectPlace('')}
+                onInteract={(searching) => {
+                  handleSelectPlace('');
+                  openBrowse(searching);
+                }}
               />
             }
             panels={
@@ -847,6 +1002,7 @@ export function App(): React.ReactElement {
                     selected={selectedBikeLane}
                     onSelect={setSelectedBikeLane}
                     onClose={() => handleShowBikes(false)}
+                    sheet={browseSheet}
                   />
                 )}
                 {showFlood && !places.active && !selectedPlace && !selectedVolcano && (
@@ -857,8 +1013,9 @@ export function App(): React.ReactElement {
                     failed={flood.failed}
                     onRetry={flood.retry}
                     selectedId={activeApartment?.id ?? ''}
-                    onSelect={handleSelectApartment}
+                    onSelect={pickApartment}
                     onClose={() => handleShowFlood(false)}
+                    sheet={browseSheet}
                   />
                 )}
                 <PlacesResults
@@ -867,6 +1024,11 @@ export function App(): React.ReactElement {
                   selectedId={selectedPlaceId}
                   covered={selectedVolcano !== null}
                   onSelect={handleSelectPlace}
+                  onClose={() => {
+                    places.clear();
+                    openBrowse(false);
+                  }}
+                  sheet={browseSheet}
                 />
                 {selectedPlace && (
                   <PlaceCard
@@ -876,7 +1038,7 @@ export function App(): React.ReactElement {
                     onRoute={() => {
                       handleSetDestinationAt(selectedPlace.lng, selectedPlace.lat, selectedPlace.name);
                       handleSelectPlace('');
-                      setMobilePanel('route');
+                      showRouteSummary();
                     }}
                   />
                 )}
@@ -896,8 +1058,42 @@ export function App(): React.ReactElement {
           )}
         </div>
 
-        <div
-          className={`${mobilePanel === 'route' ? 'block' : 'hidden'} absolute inset-x-0 bottom-0 z-30 max-h-[62dvh] overflow-y-auto rounded-t-2xl md:static md:block md:max-h-[60dvh] md:shrink-0 md:rounded-none`}
+        <Sheet
+          label="Route"
+          title={
+            <span className="flex items-center gap-2">
+              {activeEffort && (
+                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-extrabold ${GRADE_PILL_CLASSES[activeEffort.grade]}`}>
+                  {activeEffort.grade}
+                  <span className="sr-only"> grade</span>
+                </span>
+              )}
+              <span className="truncate">{activeApartment?.name}</span>
+            </span>
+          }
+          sub={routeSummary}
+          actions={
+            activeRoute && (
+              <button
+                type="button"
+                onClick={() => handleStartWalk(true)}
+                aria-label="Walk this route in 3D"
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-sky-500 px-3.5 text-[15px] font-semibold text-slate-950"
+              >
+                <Play className="h-4 w-4 fill-current" aria-hidden />
+                Walk
+              </button>
+            )
+          }
+          closeLabel="Close route"
+          onClose={closePanel}
+          open={mobilePanel === 'route'}
+          detent={routeDetent}
+          detents={LIST_DETENTS}
+          onDetent={setRouteDetent}
+          z="z-[32]"
+          desktopClass="max-h-[60dvh] shrink-0 overflow-y-auto"
+          desktopBodyClass="contents"
         >
         <ElevationProfilePanel
           apartment={activeApartment}
@@ -922,13 +1118,18 @@ export function App(): React.ReactElement {
           compareApartment={compareApartment}
           compareRoute={compareRoute}
           onChangeCompare={setCompareId}
+          onOpenDetails={() => {
+            setDetailsFor({ id: activeApartment?.id ?? '' });
+            setListDetent('full');
+            setMobilePanel('list');
+          }}
         />
-        </div>
+        </Sheet>
       </main>
 
       <nav
         aria-label="Panels"
-        className="no-print relative z-40 grid h-14 shrink-0 grid-cols-3 border-t border-slate-800 bg-slate-950 md:hidden"
+        className="phone-nav no-print relative z-40 grid shrink-0 grid-cols-3 border-t border-slate-800 bg-slate-950 md:hidden"
       >
         {(
           [
@@ -941,7 +1142,7 @@ export function App(): React.ReactElement {
             key={id}
             type="button"
             aria-pressed={mobilePanel === id}
-            onClick={() => setMobilePanel(id)}
+            onClick={() => handleTab(id)}
             className={`flex flex-col items-center justify-center gap-0.5 text-xs font-medium ${
               mobilePanel === id ? 'text-sky-300' : 'text-slate-400'
             }`}

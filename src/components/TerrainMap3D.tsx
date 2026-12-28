@@ -30,7 +30,8 @@ import { VOLCANOES } from '../data/volcanoes';
 import { PLACE_CATEGORIES, type PlaceResult } from '../lib/places';
 import type { BikeLanes } from '../lib/bikeLanes';
 import { FLOOD_STYLE, type FloodData, type FloodKind } from '../lib/flood';
-import { CARD } from './MapCards';
+import { MapCard } from './MapCards';
+import { isPhone, isSideways, PEEK_PX, Sheet, SIDE_SHEET_PX, useIsPhone } from './Sheet';
 
 registerTerrainProtocol();
 
@@ -183,6 +184,16 @@ interface TerrainMap3DProps {
   flood: FloodData | null;
   /** Lane picked in the list; the map moves to it */
   selectedBikeLane: string;
+  /** Phone: how much of the map's lower edge a sheet covers, in px */
+  phoneInset: number;
+  /** Phone: the apartments or route sheet is up */
+  phonePanelOpen: boolean;
+  /** Phone: the route sheet is open far enough to hide part of the route */
+  fitRoute: boolean;
+  /** A tap on the map. Returns true when it was used to put a sheet away. */
+  onMapTap: () => boolean;
+  /** Phone: a sheet or tool of the map is about to open, so other sheets make room */
+  onOpenMapSheet: () => void;
 }
 
 const DEFAULT_CENTER: [number, number] = [174.7645, -36.8515];
@@ -328,6 +339,11 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   bikeLanes,
   flood,
   selectedBikeLane,
+  phoneInset,
+  phonePanelOpen,
+  fitRoute,
+  onMapTap,
+  onOpenMapSheet,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -343,7 +359,13 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   const [webglError, setWebglError] = useState<string | null>(null);
   const [mapWarning, setMapWarning] = useState<string | null>(null);
 
+  const phone = useIsPhone();
+  const tapWord = phone ? 'Tap' : 'Click';
   const [layersOpen, setLayersOpen] = useState(false);
+  const layersOpenRef = useRef(layersOpen);
+  layersOpenRef.current = layersOpen;
+  const onMapTapRef = useRef(onMapTap);
+  onMapTapRef.current = onMapTap;
   const [showRelief, setShowRelief] = useState(true);
   const [focusRoute, setFocusRoute] = useState(true);
   const [hoverStreet, setHoverStreet] = useState<StreetInfo | null>(null);
@@ -904,14 +926,21 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
 
     const handleMapClick = (e: maplibregl.MapMouseEvent) => {
       if (usePointForTool(e.lngLat.lng, e.lngLat.lat)) return;
+      if (layersOpenRef.current) {
+        setLayersOpen(false);
+        return;
+      }
       const place = pickPlace(e);
+      if (!place && onMapTapRef.current()) return;
       onSelectPlaceRef.current(place ?? '');
       setPinnedStreet(place ? null : pickStreet(e));
     };
 
     let hoverFrame = 0;
+    // A tap also sends mouse events; on a touch screen that would leave a hover card nobody can close
+    const canHover = window.matchMedia('(hover: hover)').matches;
     const handleMouseMove = (e: maplibregl.MapMouseEvent) => {
-      if (hoverFrame) return;
+      if (hoverFrame || !canHover) return;
       hoverFrame = requestAnimationFrame(() => {
         hoverFrame = 0;
         const picking = pinDropModeRef.current !== 'none' || measuringRef.current;
@@ -931,7 +960,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     map.on('moveend', spreadMarkers);
     // Marker positions shift as terrain heights arrive, so check again whenever the map settles
     map.on('idle', spreadMarkers);
-    if (window.innerWidth < 768) {
+    if (isPhone()) {
       map.once('idle', () =>
         map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'),
       );
@@ -1095,11 +1124,19 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     });
   }, [places, selectedPlace, styleReady]);
 
-  // On a phone the sheets cover the lower half and the search bar the top
+  // On a phone a sheet covers the lower part and the search bar the top
   const viewPadding = () =>
-    window.innerWidth < 768
-      ? { top: 170, bottom: (mapRef.current?.getContainer().clientHeight ?? 600) * 0.48, left: 30, right: 30 }
+    isPhone()
+      ? isSideways()
+        ? { top: 110, bottom: 40, left: SIDE_SHEET_PX + 30, right: 70 }
+        : { top: 130, bottom: Math.max(60, phoneInset + 30), left: 30, right: 56 }
       : { top: 130, bottom: 100, left: 60, right: 80 };
+
+  /** Offset that puts a point in the middle of the clear part of the map */
+  const clearCentre = (): [number, number] => {
+    const pad = viewPadding();
+    return [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2];
+  };
 
   const fitTo = (points: [number, number][], maxZoom: number, pitch = 45) => {
     const map = mapRef.current;
@@ -1130,7 +1167,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     const pad = viewPadding();
     // Leave the view alone when the place is already in the clear
     if (at.x > pad.left && at.x < w - pad.right && at.y > pad.top && at.y < h - pad.bottom) return;
-    map.easeTo({ center: [selectedPlace.lng, selectedPlace.lat], padding: { top: 0, bottom: 0, left: 0, right: 0 }, offset: [0, (pad.top - pad.bottom) / 2], duration: motionMs(500) });
+    map.easeTo({ center: [selectedPlace.lng, selectedPlace.lat], padding: { top: 0, bottom: 0, left: 0, right: 0 }, offset: clearCentre(), duration: motionMs(500) });
   }, [selectedPlace?.id]);
 
   // Volcano outlines and name badges
@@ -1341,8 +1378,8 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
         center: [selected.lng, selected.lat],
         zoom: Math.max(map.getZoom(), 15.4),
         pitch: DEFAULT_PITCH,
-        // On a phone the route sheet covers the lower half, so centre in the part still visible
-        offset: window.innerWidth < 768 ? [0, -map.getContainer().clientHeight * 0.28] : [0, 0],
+        // On a phone, centre in the part no sheet covers
+        offset: isPhone() ? clearCentre() : [0, 0],
         duration: motionMs(750),
       });
     }
@@ -1425,6 +1462,24 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     });
   }, [selectedApartmentId, flood, styleReady]);
 
+  // On a phone, opening the route sheet brings the whole route into the part still visible
+  useEffect(() => {
+    if (!fitRoute || !styleReady || !activeRoute || activeRoute.points.length < 2) return;
+    fitTo(activeRoute.points.map((p) => [p.lng, p.lat]), 16.5);
+  }, [fitRoute, activeRoute, styleReady]);
+
+  // Opening the apartments or route sheet puts the map's own sheets away
+  useEffect(() => {
+    if (!phonePanelOpen) return;
+    setLayersOpen(false);
+    setPinnedStreet(null);
+  }, [phonePanelOpen, selectedApartmentId]);
+
+  // On a phone a newly chosen layer or search shows its own sheet
+  useEffect(() => {
+    if (phone) setLayersOpen(false);
+  }, [placesKey, bikeLanes, flood, showVolcanoes]);
+
   const handleResetView = () => {
     mapRef.current?.flyTo({
       center: DEFAULT_CENTER,
@@ -1435,8 +1490,86 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     });
   };
 
+  const toggleMeasure = () => {
+    setMeasuring((m) => !m);
+    setMeasurePts([]);
+    setPinnedStreet(null);
+    setLayersOpen(false);
+    onSelectPlace('');
+    onSelectVolcano('');
+    onChangePinDropMode('none');
+  };
+
+  const layerControls = (
+    <div className="space-y-1">
+      {(
+        [
+          ['Slope colours', showSlopeHeatmap, onToggleSlopeHeatmap],
+          ['Highlight my route', focusRoute, () => setFocusRoute((f) => !f)],
+          ['Relief shading', showRelief, () => setShowRelief((r) => !r)],
+          ['3D buildings', showBuildings, onToggleBuildings],
+        ] as [string, boolean, () => void][]
+      ).map(([label, on, toggle]) => (
+        <label key={label} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] md:min-h-8 md:gap-2 md:text-sm">
+          <input type="checkbox" checked={on} onChange={toggle} className="h-5 w-5 accent-sky-400 md:h-4 md:w-4" />
+          {label}
+        </label>
+      ))}
+      <label className="block pt-1">
+        <span className="flex justify-between text-[15px] md:text-sm">
+          <span>Hill height</span>
+          <span>{exaggeration === 1 ? 'True (1×)' : `${exaggeration.toFixed(1)}×`}</span>
+        </span>
+        <input
+          type="range"
+          min={1}
+          max={4}
+          step={0.5}
+          value={exaggeration}
+          onChange={(e) => onChangeExaggeration(Number(e.target.value))}
+          className="mt-1 h-8 w-full cursor-pointer accent-sky-400 md:h-6"
+        />
+      </label>
+    </div>
+  );
+
+  const legendItems = (
+    <>
+      {(['flat', 'gentle', 'moderate', 'steep'] as SlopeBand[]).map((band) => (
+        <span key={band} className="flex items-center gap-1.5">
+          <span className="h-1.5 w-4 rounded" style={{ backgroundColor: getSlopeColor(band) }} />
+          {SLOPE_BANDS[band].label} {SLOPE_BANDS[band].rangeLabel}
+        </span>
+      ))}
+        <span className="flex items-center gap-1.5">
+          <span className="w-4 border-t-4 border-dotted border-slate-300" />
+          Steps or unverified
+        </span>
+        {bikeLanes && (
+          <>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-5 rounded" style={{ backgroundColor: BIKE_COLOR, boxShadow: '0 0 0 1px #fff' }} />
+              Bike lane
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-5 border-t-4 border-dashed border-teal-400" />
+              Bikes and walkers
+            </span>
+          </>
+        )}
+        {showVolcanoes && (
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full border-2 border-red-800 bg-red-600/40" />
+            Volcano outline (approximate)
+          </span>
+        )}
+    </>
+  );
+
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-slate-900 ${walking ? 'walking' : ''}`}>
+    <div
+      style={{ '--map-inset': phoneInset <= PEEK_PX ? `${phoneInset}px` : '0px' } as React.CSSProperties}
+      className={`relative h-full w-full overflow-hidden bg-slate-900 ${walking ? 'walking' : ''}`}>
       {webglError ? (
         <div className="flex h-full w-full flex-col items-center justify-center bg-slate-900 p-6 text-center text-slate-200">
           <div className="max-w-md rounded-xl border border-slate-700 bg-slate-800/90 p-6 shadow-xl">
@@ -1453,87 +1586,81 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
       )}
 
       {/* Map controls */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-start gap-2 text-xs text-slate-100">
+      <div
+        className="pointer-events-none absolute inset-x-3 z-20 flex flex-col items-start gap-2 text-xs text-slate-100"
+        style={{ top: 'max(0.75rem, env(safe-area-inset-top, 0px))' }}
+      >
         {!walking && searchBar}
-        <div className={`chip-row pointer-events-auto flex max-w-full gap-1 overflow-x-auto ${walking ? '' : 'md:absolute md:left-[18.75rem] md:top-0 md:max-w-[calc(100%-18.75rem)]'} rounded-xl border border-slate-700/80 bg-slate-950/90 p-1.5 shadow-xl`}>
-          {toolbarStart}
-          <button
-            type="button"
-            aria-expanded={layersOpen}
-            onClick={() => setLayersOpen((o) => !o)}
-            className={TOOL_BUTTON}
-          >
-            <Layers className="h-4 w-4 text-sky-300" aria-hidden />
-            Layers
-            <ChevronDown className={`h-3.5 w-3.5 transition ${layersOpen ? 'rotate-180' : ''}`} aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-pressed={measuring}
-            onClick={() => {
-              setMeasuring((m) => !m);
-              setMeasurePts([]);
-              setPinnedStreet(null);
-              onSelectPlace('');
-              onSelectVolcano('');
-              onChangePinDropMode('none');
-            }}
-            className={`${TOOL_BUTTON} ${measuring ? 'bg-sky-500/25 text-sky-200' : ''}`}
-          >
-            <Ruler className="h-4 w-4 text-sky-300" aria-hidden />
-            Measure
-          </button>
-          <button
-            type="button"
-            aria-pressed={walking}
-            disabled={!activeRoute}
-            onClick={() => onWalkingChange(!walking)}
-            className={`${TOOL_BUTTON} ${walking ? 'bg-sky-500/25 text-sky-200' : ''}`}
-          >
-            {walking ? (
-              <Pause className="h-4 w-4 text-sky-300" aria-hidden />
-            ) : (
-              <Play className="h-4 w-4 text-sky-300" aria-hidden />
-            )}
-            {walking ? 'Stop' : 'Walk route'}
-          </button>
-          <button type="button" onClick={handleResetView} className={TOOL_BUTTON}>
-            <Compass className="h-4 w-4 text-sky-300" aria-hidden />
-            Reset
-          </button>
-        </div>
-
-        {layersOpen && (
-          <div className="pointer-events-auto w-64 space-y-1 rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 shadow-xl">
-            {(
-              [
-                ['Slope colours', showSlopeHeatmap, onToggleSlopeHeatmap],
-                ['Highlight my route', focusRoute, () => setFocusRoute((f) => !f)],
-                ['Relief shading', showRelief, () => setShowRelief((r) => !r)],
-                ['3D buildings', showBuildings, onToggleBuildings],
-              ] as [string, boolean, () => void][]
-            ).map(([label, on, toggle]) => (
-              <label key={label} className="flex min-h-[32px] cursor-pointer items-center gap-2 text-sm">
-                <input type="checkbox" checked={on} onChange={toggle} className="h-4 w-4 accent-sky-400" />
-                {label}
-              </label>
-            ))}
-            <label className="block pt-1">
-              <span className="flex justify-between text-sm">
-                <span>Hill height</span>
-                <span className="font-mono">{exaggeration === 1 ? 'True (1×)' : `${exaggeration.toFixed(1)}×`}</span>
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={4}
-                step={0.5}
-                value={exaggeration}
-                onChange={(e) => onChangeExaggeration(Number(e.target.value))}
-                className="mt-1 h-6 w-full cursor-pointer accent-sky-400"
-              />
-            </label>
+        {phone && !walking && (
+          <div className="pointer-events-auto flex flex-col divide-y divide-slate-700/80 self-end overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/90 shadow-xl">
+            <button
+              type="button"
+              aria-expanded={layersOpen}
+              aria-label="Map options"
+              onClick={() => {
+                if (!layersOpen) onOpenMapSheet();
+                setLayersOpen((o) => !o);
+              }}
+              className={`flex h-11 w-11 items-center justify-center ${layersOpen ? 'bg-sky-300 text-slate-950' : 'text-sky-300'}`}
+            >
+              <Layers className="h-5 w-5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-pressed={measuring}
+              aria-label="Measure a walk"
+              onClick={() => {
+                onOpenMapSheet();
+                toggleMeasure();
+              }}
+              className={`flex h-11 w-11 items-center justify-center ${measuring ? 'bg-sky-300 text-slate-950' : 'text-sky-300'}`}
+            >
+              <Ruler className="h-5 w-5" aria-hidden />
+            </button>
           </div>
+        )}
+        {(!phone || walking) && (
+          <div className={`pointer-events-auto flex max-w-full gap-1 ${walking ? '' : 'absolute left-[18.75rem] top-0 max-w-[calc(100%-18.75rem)] overflow-x-auto'} chip-row rounded-xl border border-slate-700/80 bg-slate-950/90 p-1.5 shadow-xl`}>
+            {!phone && (
+              <>
+                {toolbarStart}
+                <button type="button" aria-expanded={layersOpen} onClick={() => setLayersOpen((o) => !o)} className={TOOL_BUTTON}>
+                  <Layers className="h-4 w-4 text-sky-300" aria-hidden />
+                  Layers
+                  <ChevronDown className={`h-3.5 w-3.5 transition ${layersOpen ? 'rotate-180' : ''}`} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={measuring}
+                  onClick={toggleMeasure}
+                  className={`${TOOL_BUTTON} ${measuring ? 'bg-sky-500/25 text-sky-200' : ''}`}
+                >
+                  <Ruler className="h-4 w-4 text-sky-300" aria-hidden />
+                  Measure
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              aria-pressed={walking}
+              disabled={!activeRoute}
+              onClick={() => onWalkingChange(!walking)}
+              className={`${TOOL_BUTTON} ${walking ? 'bg-sky-500/25 text-sky-200' : ''}`}
+            >
+              {walking ? <Pause className="h-4 w-4 text-sky-300" aria-hidden /> : <Play className="h-4 w-4 text-sky-300" aria-hidden />}
+              {walking ? 'Stop' : 'Walk route'}
+            </button>
+            {!phone && (
+              <button type="button" onClick={handleResetView} className={TOOL_BUTTON}>
+                <Compass className="h-4 w-4 text-sky-300" aria-hidden />
+                Reset
+              </button>
+            )}
+          </div>
+        )}
+
+        {layersOpen && !phone && (
+          <div className="pointer-events-auto w-64 rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 shadow-xl">{layerControls}</div>
         )}
 
         {shownExaggeration > 1 && (
@@ -1549,14 +1676,14 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
               {measuring
                 ? measurePts.length === 2
                   ? measured
-                    ? `${Math.round(measured.distanceM)} m walk, up ${Math.round(measured.outboundAscentM)} m, down ${Math.round(measured.outboundDescentM)} m, steepest ${measured.peakGradePct.toFixed(1)}%. Click to start again.`
-                    : 'No step-free route between those points. Click to start again.'
+                    ? `${Math.round(measured.distanceM)} m walk, up ${Math.round(measured.outboundAscentM)} m, down ${Math.round(measured.outboundDescentM)} m, steepest ${measured.peakGradePct.toFixed(1)}%. ${tapWord} to start again.`
+                    : `No step-free route between those points. ${tapWord} to start again.`
                   : measurePts.length === 1
-                    ? 'Now click the end point.'
-                    : 'Click a start point on the map.'
+                    ? `Now ${tapWord.toLowerCase()} the end point.`
+                    : `${tapWord} a start point on the map.`
                 : pinDropMode === 'apartment'
-                  ? 'Click the map to check an apartment location.'
-                  : 'Click the map to set a destination.'}
+                  ? `${tapWord} the map to check an apartment location.`
+                  : `${tapWord} the map to set a destination.`}
             </span>
             <button
               type="button"
@@ -1594,38 +1721,56 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
         />
       )}
 
-      {/* Legend */}
-      <div className="pointer-events-none absolute bottom-16 left-2 z-[5] md:bottom-10 [@media(max-height:500px)]:hidden flex max-w-[calc(100%-4rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-950/90 px-2.5 py-1.5 text-xs text-slate-200 shadow-lg">
-        {(['flat', 'gentle', 'moderate', 'steep'] as SlopeBand[]).map((band) => (
-          <span key={band} className="flex items-center gap-1.5">
-            <span className="h-1.5 w-4 rounded" style={{ backgroundColor: getSlopeColor(band) }} />
-            {SLOPE_BANDS[band].label} {SLOPE_BANDS[band].rangeLabel}
-          </span>
-        ))}
-        <span className="flex items-center gap-1.5">
-          <span className="w-4 border-t-4 border-dotted border-slate-300" />
-          Steps or unverified
-        </span>
-        {bikeLanes && (
-          <>
-            <span className="flex items-center gap-1.5">
-              <span className="h-1.5 w-5 rounded" style={{ backgroundColor: BIKE_COLOR, boxShadow: '0 0 0 1px #fff' }} />
-              Bike lane
+      {/* Legend: one line on a phone, with the full key one tap away */}
+      {phone ? (
+        !walking && (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenMapSheet();
+              setLayersOpen(true);
+            }}
+            aria-label="Slope colours: under 3% flat, 3 to 6% gentle, 6 to 10% moderate, over 10% steep. Open the full key."
+            style={{ bottom: 'calc(var(--map-inset) + 0.25rem)' }}
+            className="phone-legend absolute left-1 z-[5] flex items-center p-1.5"
+          >
+            <span className="flex items-center gap-2.5 rounded-full bg-slate-950/85 px-3 py-1.5 text-xs text-slate-100 shadow-lg">
+              {(['flat', 'gentle', 'moderate', 'steep'] as SlopeBand[]).map((band) => (
+                <span key={band} className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: getSlopeColor(band) }} />
+                  {SLOPE_BANDS[band].rangeLabel}
+                </span>
+              ))}
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-5 border-t-4 border-dashed border-teal-400" />
-              Bikes and walkers
-            </span>
-          </>
-        )}
-        {showVolcanoes && (
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full border-2 border-red-800 bg-red-600/40" />
-            Volcano outline (approximate)
-          </span>
-        )}
-        {publicMode && <span className="font-semibold text-sky-300">Agency view</span>}
-      </div>
+          </button>
+        )
+      ) : (
+        <div className="pointer-events-none absolute bottom-10 left-2 z-[5] flex max-w-[calc(100%-4rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-slate-950/90 px-2.5 py-1.5 text-xs text-slate-200 shadow-lg [@media(max-height:500px)]:hidden">
+          {legendItems}
+          {publicMode && <span className="font-semibold text-sky-300">Agency view</span>}
+        </div>
+      )}
+
+      {phone && layersOpen && !walking && (
+        <Sheet label="Map options" title="Map options" closeLabel="Close map options" onClose={() => setLayersOpen(false)} z="z-[33]" desktopClass="">
+          <div className="px-4 pb-4">
+            {layerControls}
+            <h3 className="mt-4 text-[13px] font-semibold text-slate-300">What the colours mean</h3>
+            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-[13px] text-slate-200">{legendItems}</div>
+            <button
+              type="button"
+              onClick={() => {
+                handleResetView();
+                setLayersOpen(false);
+              }}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 text-[15px] font-semibold"
+            >
+              <Compass className="h-4 w-4 text-sky-300" aria-hidden />
+              Reset the view
+            </button>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 };
@@ -1639,29 +1784,24 @@ const StreetCard: React.FC<{
   onClose: () => void;
   onWalkHere: (street: StreetInfo) => void;
 }> = ({ street, pinned, onClose, onWalkHere }) => (
-  <div
-    className={`${CARD} ${pinned ? '' : 'pointer-events-none'}`}
+  <MapCard
+    label="Street details"
+    title={street.name || 'Unnamed path'}
+    sub={
+      <span className="block capitalize">
+        {street.highway.replace('_', ' ')}
+        {street.bridge ? ', bridge or tunnel' : ''}
+      </span>
+    }
+    onClose={onClose}
+    preview={!pinned}
   >
-    <div className="flex items-start justify-between gap-2">
-      <div>
-        <div className="font-bold">{street.name || 'Unnamed path'}</div>
-        <div className="text-xs capitalize text-slate-400">
-          {street.highway.replace('_', ' ')}
-          {street.bridge ? ', bridge or tunnel' : ''}
-        </div>
-      </div>
-      {pinned && (
-        <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded hover:bg-slate-800">
-          <X className="h-4 w-4" />
-        </button>
-      )}
-    </div>
     {street.steps ? (
-      <p className="mt-2 font-semibold">Steps. Not used in any route.</p>
+      <p className="font-semibold">Steps. Not used in any route.</p>
     ) : street.suspect ? (
-      <p className="mt-2">Reads {street.slopePct.toFixed(0)}%, probably a wall beside the path. Check in person.</p>
+      <p>Reads {street.slopePct.toFixed(0)}%, probably a wall beside the path. Check in person.</p>
     ) : (
-      <p className="mt-2 flex items-center gap-2">
+      <p className="flex items-center gap-2">
         <span className="h-3 w-3 rounded-full" style={{ backgroundColor: getSlopeColor(street.band) }} />
         <span>
           <strong>{street.slopePct.toFixed(1)}%</strong> {SLOPE_BANDS[street.band].label.toLowerCase()}
@@ -1691,5 +1831,5 @@ const StreetCard: React.FC<{
     ) : (
       <p className="mt-1 text-xs text-slate-400">Click for options</p>
     )}
-  </div>
+  </MapCard>
 );

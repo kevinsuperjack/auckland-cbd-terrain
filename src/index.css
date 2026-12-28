@@ -20,6 +20,12 @@ body,
   input:not([type='range']):not([type='checkbox']) {
     min-height: 44px;
   }
+
+  /* Below 16px an iPhone zooms the whole page in when a field is tapped, and does not zoom back out */
+  select,
+  input:not([type='range']):not([type='checkbox']) {
+    font-size: 16px !important;
+  }
 }
 
 /* Plain text links and names keep their line height on touch screens; the row around them is the target */
@@ -99,4 +105,80 @@ input:focus-visible {
 /* During a walk only the start and end stay on the map */
 .walking .map-pin:not([data-selected='true']) {
   display: none;
+}
+
+/* Phone layout: a tab bar, and sheets that rest on it or on the keyboard */
+:root {
+  --sheet-half: 0.52;
+  --nav-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  --sheet-bottom: max(var(--nav-height), var(--keyboard, 0px));
+}
+.phone-nav {
+  height: var(--nav-height);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.phone-sheet {
+  bottom: var(--sheet-bottom);
+  max-height: calc(100dvh - var(--sheet-bottom) - 0.75rem - env(safe-area-inset-top, 0px));
+  box-shadow: 0 -8px 30px rgb(2 6 23 / 0.35);
+  animation: sheet-in 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.phone-sheet[data-sheet='fit'] {
+  max-height: min(68dvh, calc(100dvh - var(--sheet-bottom) - 0.75rem));
+}
+.phone-sheet-moves {
+  transition:
+    height 0.34s cubic-bezier(0.32, 0.72, 0, 1),
+    transform 0.34s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s;
+}
+.phone-sheet-closed {
+  visibility: hidden;
+  transform: translateY(calc(100% + 2rem)) !important;
+  transition:
+    transform 0.28s cubic-bezier(0.32, 0.72, 0, 1),
+    visibility 0s 0.28s;
+  box-shadow: none;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-sheet,
+  .phone-sheet-moves,
+  .phone-sheet-closed {
+    animation: none;
+    transition: none;
+  }
+}
+/* The map credits open to two lines; the slope key steps up so both can be read */
+.maplibregl-map:has(.maplibregl-compact-show) ~ .phone-legend {
+  transform: translateY(-3rem);
+}
+@media (max-width: 767.98px), (max-height: 499.98px) {
+  .maplibregl-ctrl-bottom-right {
+    bottom: var(--map-inset, 0px);
+    transition: bottom 0.3s;
+  }
+}
+
+/* A phone on its side: sheets become a column at the left, so the map stays in view beside them */
+@media (min-width: 600px) and (max-height: 499.98px) {
+  :root {
+    --sheet-half: 0.96;
+  }
+  .phone-sheet {
+    left: max(0.5rem, env(safe-area-inset-left, 0px));
+    right: auto;
+    width: 24rem;
+  }
+  .phone-sheet[data-sheet='fit'] {
+    max-height: calc(100dvh - var(--sheet-bottom) - 0.75rem);
+  }
+  /* No room under the map buttons: pinch, twist and scroll do the same */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+    display: none;
+  }
 }
