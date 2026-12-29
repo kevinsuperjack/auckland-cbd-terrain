@@ -3,7 +3,7 @@ export type EffortGrade = 'A' | 'B' | 'C' | 'D' | 'F';
 export type WalkDirection = 'outbound' | 'return';
 export type DestinationCategory = 'campus' | 'supermarket' | 'park' | 'transit' | 'custom';
 export type GuardrailStatus = 'PASS' | 'OVER_CAP' | 'UNKNOWN';
-export type SortKey = 'effort' | 'peakGrade' | 'walkTime' | 'rent';
+export type SortKey = 'effort' | 'everyday' | 'peakGrade' | 'walkTime' | 'rent';
 export type FilterPreset = 'all' | 'flatGentle' | 'withinCap' | 'topPicks';
 /** The user's own listings, or every apartment building in the city centre */
 export type ListSource = 'mine' | 'buildings';

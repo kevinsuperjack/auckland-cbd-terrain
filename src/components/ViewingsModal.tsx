@@ -8,8 +8,10 @@ import { walkMinutes } from '../lib/places';
 import {
   CHECKS, cleanViewings, compareViewings, countRatings, isStarted, mergeViewings, RATINGS, STATUSES, viewingTime, type Viewing,
 } from '../lib/viewings';
-import type { Apartment, ApartmentEffortSummary } from '../types';
+import type { StreetNetwork } from '../lib/network';
+import type { Apartment, ApartmentEffortSummary, Destination } from '../types';
 import type { FloodResults } from './FloodPanel';
+import { DayPlanner, type DayTour } from './DayPlanner';
 import { useDialog } from './useDialog';
 import { Photo, RATING_STYLE, type ViewingsState } from './ViewingChecklist';
 
@@ -17,8 +19,16 @@ const HEAD = 'sticky left-0 z-10 w-28 min-w-28 border-r border-slate-800 bg-slat
 const CELL = 'min-w-40 px-3 py-2 align-top';
 const TOOL = 'flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-medium hover:bg-slate-700 disabled:opacity-60';
 
+export type ViewingsTab = 'plan' | 'compare';
+
 export const ViewingsModal: React.FC<{
-  open: boolean;
+  /** Null while closed */
+  tab: ViewingsTab | null;
+  onTab: (tab: ViewingsTab) => void;
+  network: StreetNetwork | null;
+  networkFailed: boolean;
+  starts: Destination[];
+  onShowDay: (tour: DayTour) => void;
   apartments: Apartment[];
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
@@ -28,11 +38,12 @@ export const ViewingsModal: React.FC<{
   onClose: () => void;
   onSelectApartment: (id: string) => void;
   onDownload: (filename: string, content: string, type: string) => void;
-}> = ({ open, apartments, effortByApartmentId, childcareByApartmentId, floodResults, campusName, state, onClose, onSelectApartment, onDownload }) => {
+}> = ({ tab, onTab, network, networkFailed, starts, onShowDay, apartments, effortByApartmentId, childcareByApartmentId, floodResults, campusName, state, onClose, onSelectApartment, onDownload }) => {
   const sheet = useRef<HTMLDivElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const open = tab !== null;
   useDialog(open, sheet, onClose);
   if (!open) return null;
 
@@ -82,10 +93,25 @@ export const ViewingsModal: React.FC<{
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Viewings side by side" className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-3 md:items-center md:p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Viewings" className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-3 md:items-center md:p-4" onClick={onClose}>
       <div ref={sheet} tabIndex={-1} onClick={(e) => e.stopPropagation()} className="flex max-h-full w-full max-w-7xl flex-col overflow-hidden rounded-t-[20px] border md:max-h-[92dvh] md:rounded-2xl border-slate-700 bg-slate-900 text-slate-100 shadow-2xl outline-none">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-3">
-          <h2 className="-order-2 min-w-0 flex-1 basis-[70%] md:order-none text-base font-bold md:basis-auto">Viewings side by side ({columns.length})</h2>
+          <h2 className="-order-2 min-w-0 flex-1 basis-[70%] md:order-none text-base font-bold md:basis-auto">Viewings</h2>
+          <div role="group" aria-label="What to show" className="grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 md:w-auto">
+            {([['plan', 'Plan a day'], ['compare', `Side by side (${columns.length})`]] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={tab === id}
+                onClick={() => onTab(id)}
+                className={`min-h-9 rounded-md px-3 text-xs font-semibold ${tab === id ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'compare' && (
+            <>
           <button type="button" disabled={busy || Object.keys(state.viewings).length === 0} onClick={saveBackup} className={TOOL}>
             <Download className="h-4 w-4" aria-hidden />
             Save backup
@@ -105,13 +131,25 @@ export const ViewingsModal: React.FC<{
               if (f) void loadBackup(f);
             }}
           />
+            </>
+          )}
           <button type="button" onClick={onClose} aria-label="Close viewings" className={`${TOOL} -order-1 md:order-none`}>
             <X className="h-4 w-4" />
           </button>
-          {message && <p role="status" className="w-full text-xs text-sky-200">{message}</p>}
+          {message && tab === 'compare' && <p role="status" className="w-full text-xs text-sky-200">{message}</p>}
         </div>
 
-        {columns.length === 0 ? (
+        {tab === 'plan' ? (
+          <DayPlanner
+            apartments={apartments}
+            network={network}
+            networkFailed={networkFailed}
+            starts={starts}
+            state={state}
+            onShow={onShowDay}
+            onDownload={onDownload}
+          />
+        ) : columns.length === 0 ? (
           <p className="p-6 text-sm text-slate-300">
             Nothing here yet. Open an apartment card, then Viewing checklist, and set a status or rate something. It will appear here next to the others.
           </p>

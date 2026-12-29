@@ -103,6 +103,13 @@ input:focus-visible {
 }
 
 /* During a walk only the start and end stay on the map */
+/* A day with numbered stops: the other pins step back. The map sets opacity itself, hence !important */
+.has-stops .map-pin:not([data-selected='true']) {
+  opacity: 0.3 !important;
+}
+.route-stop {
+  z-index: 5;
+}
 .walking .map-pin:not([data-selected='true']) {
   display: none;
 }

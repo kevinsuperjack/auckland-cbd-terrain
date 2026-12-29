@@ -14,6 +14,7 @@ import {
   MapPin,
   MoreHorizontal,
   PanelLeftClose,
+  Repeat,
   Search,
   Sparkles,
   Upload,
@@ -40,6 +41,7 @@ import { ChildcareList } from './ChildcareList';
 import { ViewingChecklist, type ViewingsState } from './ViewingChecklist';
 import { CAMPUSES, CAMPUS_GROUPS } from '../lib/campuses';
 import type { ChildcareNear } from '../lib/childcare';
+import type { EverydayPlan } from '../lib/everyday';
 import { isStarted } from '../lib/viewings';
 import { useIsPhone } from './Sheet';
 import { parseApartmentsCsv, parseApartmentsJson } from '../lib/csv';
@@ -86,6 +88,10 @@ interface ApartmentSidebarProps {
   flood: { results: FloodResults; failed: boolean };
   onShowFlood: (apartmentId: string) => void;
   onOpenViewings: () => void;
+  everyday: Record<string, EverydayPlan>;
+  onShowEveryday: (apartmentId: string) => void;
+  /** The building list is only worked out when something needs it */
+  onNeedEveryday: (needed: boolean) => void;
   /** Phone: the card to open and scroll to; a new object asks again */
   details: { id: string } | null;
 }
@@ -145,6 +151,9 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
   flood,
   onShowFlood,
   onOpenViewings,
+  everyday,
+  onShowEveryday,
+  onNeedEveryday,
   details,
 }) => {
   const schools = useSchools();
@@ -386,6 +395,9 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       if (sortKey === 'effort' || (buildings && sortKey === 'rent')) {
         return (effB?.score ?? -1) - (effA?.score ?? -1);
       }
+      if (sortKey === 'everyday') {
+        return (everyday[b.id]?.score ?? -1) - (everyday[a.id]?.score ?? -1);
+      }
       if (sortKey === 'peakGrade') {
         const peakA = campusPeakByApartmentId[a.id] ?? Number.MAX_SAFE_INTEGER;
         const peakB = campusPeakByApartmentId[b.id] ?? Number.MAX_SAFE_INTEGER;
@@ -401,7 +413,9 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
       }
       return 0;
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, filterPreset, publicMode, sortKey, viewings.viewings, buildings, nameQuery]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, everyday, filterPreset, publicMode, sortKey, viewings.viewings, buildings, nameQuery]);
+
+  useEffect(() => onNeedEveryday(sortKey === 'everyday'), [sortKey, onNeedEveryday]);
 
   // Start again from the top of the list when its contents change
   useEffect(() => setLimit(PAGE), [list, filterPreset, sortKey, nameQuery, campus.id]);
@@ -729,6 +743,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
             className="h-9 w-[9.5rem] shrink-0 rounded-full border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-200 md:w-auto"
           >
             <option value="effort">Easiest first</option>
+            <option value="everyday">Easiest everyday route</option>
             <option value="peakGrade">Gentlest slope</option>
             <option value="walkTime">Shortest walk</option>
             {!buildings && <option value="rent">Lowest rent</option>}
@@ -903,6 +918,25 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {everyday[apt.id] && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onShowEveryday(apt.id);
+                    }}
+                    aria-label={`Show the everyday route from ${apt.name}, grade ${everyday[apt.id].grade}`}
+                    className="mt-1.5 flex min-h-9 w-full items-center gap-2 rounded-lg bg-slate-950/70 px-2 text-xs text-slate-300 hover:bg-slate-800"
+                  >
+                    <Repeat className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden />
+                    <span className="truncate">Everyday route</span>
+                    <span className="ml-auto shrink-0 text-slate-400">{formatWalkMinutes(everyday[apt.id].route.durationSec)}</span>
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 font-bold ${GRADE_BADGE_CLASSES[everyday[apt.id].grade]}`}>
+                      {everyday[apt.id].grade} {everyday[apt.id].score}
+                    </span>
+                  </button>
+                )}
 
                 {yours.length > 0 && (
                   <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-950/30 px-2 py-1.5 text-xs text-emerald-100">

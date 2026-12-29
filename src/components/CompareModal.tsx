@@ -16,6 +16,7 @@ import type {
 
 import { areaRentFor } from '../lib/areaRent';
 import type { ChildcareNear } from '../lib/childcare';
+import type { EverydayPlan } from '../lib/everyday';
 import { walkMinutes } from '../lib/places';
 import { FLOOD_LEVEL, type FloodLevel } from '../lib/flood';
 import type { FloodResults } from './FloodPanel';
@@ -31,6 +32,7 @@ interface CompareModalProps {
   campusPeakByApartmentId: Record<string, number>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
   floodResults: FloodResults;
+  everyday: Record<string, EverydayPlan>;
   campusName: string;
   destinations: Destination[];
   selectedApartmentId: string;
@@ -44,6 +46,7 @@ interface CompareModalProps {
 type CompareColumn =
   | 'name'
   | 'effort'
+  | 'everyday'
   | 'immediate150m'
   | 'walkCampus'
   | 'returnClimb'
@@ -68,6 +71,7 @@ const GRADE_BADGE_CLASSES: Record<EffortGrade, string> = {
 const COLUMNS: { id: CompareColumn; label: string; isPrivate?: boolean }[] = [
   { id: 'name', label: 'Apartment' },
   { id: 'effort', label: 'Effort Score' },
+  { id: 'everyday', label: 'Everyday Route' },
   { id: 'immediate150m', label: 'Immediate 150m' },
   { id: 'walkCampus', label: 'Walk to campus' },
   { id: 'returnClimb', label: 'Return Climb' },
@@ -89,6 +93,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   campusPeakByApartmentId,
   childcareByApartmentId,
   floodResults,
+  everyday,
   campusName,
   destinations,
   selectedApartmentId,
@@ -138,6 +143,8 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           return a.name;
         case 'effort':
           return eff?.score;
+        case 'everyday':
+          return everyday[a.id]?.score;
         case 'immediate150m':
           return eff?.immediate150mMaxPct;
         case 'walkCampus':
@@ -173,7 +180,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
       if (va === undefined || vb === undefined) return Number(va === undefined) - Number(vb === undefined);
       return dir * (typeof va === 'string' ? va.localeCompare(String(vb)) : va - Number(vb));
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, floodResults, sortCol, sortAsc]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, floodResults, everyday, sortCol, sortAsc]);
 
   if (!open) {
     return null;
@@ -275,7 +282,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   >
                     <button
                       type="button"
-                      onClick={() => handleSort(c.id, c.id !== 'effort' && c.id !== 'guardrail')}
+                      onClick={() => handleSort(c.id, c.id !== 'effort' && c.id !== 'everyday' && c.id !== 'guardrail')}
                       className="px-2 py-2 text-left font-bold uppercase tracking-wider hover:text-white"
                     >
                       {c.id === 'walkCampus' ? `Walk to ${campusName}` : c.label} {renderSortIcon(c.id)}
@@ -293,6 +300,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   : undefined;
                 const isSelected = apt.id === selectedApartmentId;
                 const childcare = childcareByApartmentId[apt.id]?.[0];
+                const day = everyday[apt.id];
                 const areaRent = areaRentFor(apt);
                 const flood = floodResults[apt.id];
                 const walkMin = effort
@@ -325,6 +333,17 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                       >
                         {effort ? `${effort.grade} · ${effort.score}` : '—'}
                       </span>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 font-mono text-slate-200">
+                      {day ? (
+                        <>
+                          <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${GRADE_BADGE_CLASSES[day.grade]}`}>
+                            {day.grade} · {day.score}
+                          </span>
+                          <div className="mt-1 text-xs text-slate-400">{Math.round(day.route.durationSec / 60)} min a day</div>
+                        </>
+                      ) : '—'}
                     </td>
 
                     <td className="px-3 py-3 font-mono text-slate-200">

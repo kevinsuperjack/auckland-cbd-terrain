@@ -50,6 +50,10 @@ flowchart LR
 | `src/lib/geocoding.ts` | Address search |
 | `src/lib/csv.ts`, `importMerge.ts` | Import, export and merging |
 | `src/lib/viewings.ts`, `photoStore.ts` | Viewing records and photos on the device |
+| `src/lib/viewingDay.ts` | Order and times for a day of viewings, and the calendar file |
+| `src/lib/everyday.ts` | Everyday route: choosing stops, joining walks and scoring the loop |
+| `src/components/DayPlanner.tsx` | Viewing-day planner, a tab in the Viewings window |
+| `src/components/RouteLegs.tsx` | Walk list and settings for routes with several stops |
 
 ## Adding apartments
 
@@ -90,7 +94,7 @@ Without private data, the app opens with the building list and hides the budget 
 | `apt` | Selected apartment |
 | `list` | `buildings` opens the building list |
 | `campus` | Campus used for scores and walk times |
-| `dest` | Selected destination |
+| `dest` | Selected destination, or `everyday` for the everyday route |
 | `dir` | `return` shows the walk home |
 | `pref` | Route preference |
 

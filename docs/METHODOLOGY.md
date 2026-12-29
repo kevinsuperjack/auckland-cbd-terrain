@@ -58,6 +58,24 @@ The score measures slope and climb, not distance. A long flat walk can score hig
 
 The weights are the project's own judgement. They are not an official accessibility standard.
 
+## Everyday route
+
+The everyday route joins the walks of an ordinary day: home, childcare, campus, childcare, supermarket, home. Childcare counts twice, for drop-off and pick-up. Either stop can be fixed to one place for every apartment, or left out.
+
+When a stop is set to "easiest", the app compares every combination by distance plus 15 m for each metre climbed between stops. It then works out full routes for the best six and keeps the one with the highest score. A slightly better combination can be missed. Vacancies, fees and opening hours are not considered.
+
+The score uses the same points as the effort score above, with these inputs:
+
+- half of the climb and half of the steep metres in the whole loop, because the campus score counts one direction of a there-and-back walk
+- the steepest uphill section anywhere in the loop
+- the same nearby streets
+
+## Viewing-day planner
+
+The planner tries every order of up to eight viewings. Being on time for booked viewings comes first. After that, it picks the lowest total of walking minutes, waiting minutes, and 0.15 minutes for each metre climbed.
+
+Each walk is rounded up to a full minute, plus five spare minutes. Viewings without a booked time start on the next five minutes. Times are Auckland time, and the calendar file is correct in any time zone.
+
 ## Other checks
 
 - **School zones:** tests whether the pin is inside the published zone shape. Within 75 m of the edge, the result is shown as uncertain.

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsPhone } from './Sheet';
+import type { DayTour } from './DayPlanner';
+import { EverydayDetails, RouteLegs } from './RouteLegs';
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -26,6 +28,9 @@ interface ElevationProfilePanelProps {
   apartment: Apartment | null;
   effort: ApartmentEffortSummary | null;
   campus: Destination;
+  everyday: React.ComponentProps<typeof EverydayDetails>;
+  dayTour: DayTour | null;
+  onEditDay: () => void;
   destinations: Destination[];
   customDestination: Destination | null;
   selectedDestinationId: string;
@@ -69,6 +74,9 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
   apartment,
   effort,
   campus,
+  everyday,
+  dayTour,
+  onEditDay,
   customDestination,
   selectedDestinationId,
   resolvedDestination,
@@ -90,7 +98,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
   onOpenDetails,
 }) => {
   const phone = useIsPhone();
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(false);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const [chartWidth, setChartWidth] = useState(720);
 
@@ -117,6 +125,10 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
     () => (compareRoute ? getDirectionalProfile(compareRoute, direction) : null),
     [compareRoute, direction],
   );
+
+  const showsEveryday = selectedDestinationId === 'everyday';
+  const showsDay = selectedDestinationId === 'viewings' && dayTour !== null;
+  const grade = showsEveryday ? everyday.plan : effort;
 
   const chartHeight = 114;
   const padLeft = 44;
@@ -230,14 +242,14 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <div className="hidden items-center gap-2 md:flex">
             <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-extrabold ${effort ? GRADE_PILL_CLASSES[effort.grade] : 'bg-slate-800 text-slate-300'}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-extrabold ${showsDay ? 'hidden' : grade ? GRADE_PILL_CLASSES[grade.grade] : 'bg-slate-800 text-slate-300'}`}
             >
-              {effort ? `Grade ${effort.grade} · ${effort.score}` : 'No grade yet'}
+              {grade ? `${showsEveryday ? 'Everyday grade' : 'Grade'} ${grade.grade} · ${grade.score}` : 'No grade yet'}
             </span>
-            <h2 className="truncate text-sm font-bold text-white">{apartment.name}</h2>
+            <h2 className="truncate text-sm font-bold text-white">{showsDay ? 'Viewing day' : apartment.name}</h2>
           </div>
 
-          {effort && (
+          {effort && !showsEveryday && !showsDay && (
             <span className="hidden text-xs text-slate-400 xl:inline">{effort.verdict}</span>
           )}
 
@@ -264,6 +276,8 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {!showsDay && (
+            <>
           <button
             type="button"
             onClick={onOpenDetails}
@@ -280,6 +294,8 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
             <span>Street View</span>
             <ExternalLink className="h-3 w-3" />
           </a>
+            </>
+          )}
 
           <button
             type="button"
@@ -307,7 +323,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
           {/* Destination Tabs & Direction Toggle */}
           <div className="min-w-0 md:flex md:flex-wrap md:items-center md:justify-between md:gap-2">
             <div className="chip-row -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:gap-1 md:overflow-visible md:px-0">
-              {[{ id: campus.id, label: campus.shortName }, ...PRESET_TABS].map((tab) => {
+              {[{ id: campus.id, label: campus.shortName }, { id: 'everyday', label: 'Everyday route' }, ...(dayTour ? [{ id: 'viewings', label: 'Viewing day' }] : []), ...PRESET_TABS].map((tab) => {
                 const isActive = selectedDestinationId === tab.id;
                 const displayLabel =
                   tab.id === 'nearest-supermarket' &&
@@ -355,8 +371,21 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
             </div>
           </div>
 
+          {showsEveryday && <div className="mt-3 md:mt-2"><EverydayDetails {...everyday} /></div>}
+          {showsDay && (
+            <div className="mt-3 space-y-2 md:mt-2">
+              <RouteLegs legs={dayTour.legs} label="Walks between viewings" />
+              <button type="button" onClick={onEditDay} className="min-h-9 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-sky-300 hover:bg-slate-800">
+                Change the plan
+              </button>
+            </div>
+          )}
+
+          {!showsDay && (
           <div className="order-3 mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 md:mt-2">
-            {/* Outbound / Return Toggle */}
+            {/* A day is one loop with fixed walks, so it has no direction or preference */}
+            {!showsEveryday && (
+              <>
             <div className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-xs">
               <button
                 type="button"
@@ -397,6 +426,8 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
               />
               <span>Flattest</span>
             </label>
+              </>
+            )}
             <label className="flex items-center gap-2">
               <span>Compare with</span>
               <select
@@ -416,6 +447,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
             </label>
             {compareApartment && !compareView && <span>No step-free route to compare.</span>}
           </div>
+          )}
 
           {/* Interactive SVG Elevation Chart */}
           <div
@@ -547,7 +579,9 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
                   ? routeLoading
                     ? 'Loading heights…'
                     : 'Heights did not load for this walk, so its slopes are unknown.'
-                  : 'Select an apartment and destination to see the slopes on the walk.'}
+                  : showsEveryday
+                    ? 'No route to draw yet.'
+                    : 'Select an apartment and destination to see the slopes on the walk.'}
               </div>
             )}
 
@@ -635,7 +669,7 @@ export const ElevationProfilePanel: React.FC<ElevationProfilePanelProps> = ({
             <div className="rounded-lg bg-slate-900/90 px-1 py-1.5 ring-1 md:px-2 md:py-1 ring-slate-800">
               <div className="text-xs text-slate-400">First 150m</div>
               <div className="font-mono text-xs font-bold text-sky-300">
-                {effort ? `${effort.immediate150mMaxPct.toFixed(1)}%` : '—'}
+                {effort && !showsDay ? `${effort.immediate150mMaxPct.toFixed(1)}%` : '—'}
               </div>
             </div>
           </div>

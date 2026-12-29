@@ -8,12 +8,14 @@ What the app stores, what it sends, and how to publish it safely.
 | --- | --- |
 | Viewing status, ratings and notes | Browser local storage |
 | Viewing photos | Browser IndexedDB |
+| Viewing-day plan | Browser local storage |
+| Everyday route choices, including the childcare centre | Browser local storage |
 | Chosen campus | Browser local storage |
 | Side panel setting | Browser local storage |
 
 The app has no accounts, analytics or server. Clearing the browser's data deletes these records. **Save backup** and **Load backup** move them between devices.
 
-A copied link includes the chosen campus, apartment and destination.
+A copied link includes the chosen campus, apartment and destination. It never includes a viewing-day plan or the everyday route choices. The planner's calendar file holds apartment addresses and times, and is saved only to the user's downloads.
 
 ## Sent to other services
 

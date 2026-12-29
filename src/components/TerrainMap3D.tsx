@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import type { Stop } from '../lib/everyday';
 import {
   Compass,
   Layers,
@@ -162,6 +163,8 @@ interface TerrainMap3DProps {
   onChangePinDropMode: (mode: PinDropMode) => void;
   onMapPinDrop: (lng: number, lat: number) => void;
   compareRoute: RouteProfile | null;
+  /** Numbered along the route, for a day with several stops */
+  stops: Stop[] | null;
   walking: boolean;
   onWalkingChange: (walking: boolean) => void;
   onHoverPoint: (point: ElevationPoint | null) => void;
@@ -320,6 +323,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   onChangePinDropMode,
   onMapPinDrop,
   compareRoute,
+  stops,
   walking,
   onWalkingChange,
   onHoverPoint,
@@ -1202,6 +1206,21 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     };
   }, [showVolcanoes, styleReady, onSelectVolcano]);
 
+  // Stop numbers sit beside the pins and let taps through to them
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleReady || !stops) return;
+    const markers = stops.map((s, i) => {
+      const el = document.createElement('div');
+      el.className = 'route-stop pointer-events-none flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-950 text-sm font-extrabold text-white shadow-lg';
+      el.textContent = String(i + 1);
+      el.setAttribute('aria-label', `Stop ${i + 1}: ${s.name}`);
+      el.setAttribute('role', 'img');
+      return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([s.lng, s.lat]).addTo(map);
+    });
+    return () => markers.forEach((m) => m.remove());
+  }, [stops, styleReady]);
+
   // Walk-through: the camera follows the route while the chart marker moves with it
   useEffect(() => {
     const map = mapRef.current;
@@ -1569,7 +1588,7 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
   return (
     <div
       style={{ '--map-inset': phoneInset <= PEEK_PX ? `${phoneInset}px` : '0px' } as React.CSSProperties}
-      className={`relative h-full w-full overflow-hidden bg-slate-900 ${walking ? 'walking' : ''}`}>
+      className={`relative h-full w-full overflow-hidden bg-slate-900 ${walking ? 'walking' : ''} ${stops ? 'has-stops' : ''}`}>
       {webglError ? (
         <div className="flex h-full w-full flex-col items-center justify-center bg-slate-900 p-6 text-center text-slate-200">
           <div className="max-w-md rounded-xl border border-slate-700 bg-slate-800/90 p-6 shadow-xl">

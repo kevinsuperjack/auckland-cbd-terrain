@@ -43,7 +43,9 @@ import { FloodPanel, useFlood, type FloodResults } from './components/FloodPanel
 import { floodAt } from './lib/flood';
 import { useChildcare } from './components/ChildcareList';
 import { useViewings } from './components/ViewingChecklist';
-import { ViewingsModal } from './components/ViewingsModal';
+import { ViewingsModal, type ViewingsTab } from './components/ViewingsModal';
+import type { DayTour } from './components/DayPlanner';
+import { everydayPlanner, readEveryday, saveEveryday, type EverydayPlan, type EverydaySettings } from './lib/everyday';
 import { findCampus, initialCampusId, readSavedCampus, saveCampus } from './lib/campuses';
 import { BUILDINGS, buildingFor, isBuildingId } from './lib/buildings';
 import { useBatched } from './lib/useBatched';
@@ -60,6 +62,7 @@ import { List, PanelLeftOpen, Play, Map as MapIcon, Route as RouteIcon } from 'l
 /** The user's own listings: empty in a normal build, see vite.config.ts */
 const INITIAL_APARTMENTS: Apartment[] = privateApartments;
 const INITIAL_DESTINATIONS = destinationsData as Destination[];
+const SUPERMARKETS = INITIAL_DESTINATIONS.filter((d) => d.category === 'supermarket');
 const CACHED_ROUTES: CachedRoutesMap = {};
 const PARAMS = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
 
@@ -199,7 +202,7 @@ export function App(): React.ReactElement {
   const [selectedDestinationId, setSelectedDestinationId] = useState<string>(
     PARAMS.get('dest') === 'custom-pin' && customDestination ? 'custom-pin' :
     INITIAL_DESTINATIONS.find((d) => d.id === PARAMS.get('dest'))?.id ??
-      (PARAMS.get('dest') === 'nearest-supermarket' ? 'nearest-supermarket' : campusId),
+      (['nearest-supermarket', 'everyday'].find((id) => id === PARAMS.get('dest')) ?? campusId),
   );
   const [direction, setDirection] = useState<WalkDirection>(
     PARAMS.get('dir') === 'return' ? 'return' : 'outbound',
@@ -234,7 +237,11 @@ export function App(): React.ReactElement {
   const [pinDropMode, setPinDropMode] = useState<PinDropMode>('none');
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
   const [showPoints, setShowPoints] = useState<[number, number][] | null>(null);
-  const [viewingsOpen, setViewingsOpen] = useState(false);
+  const [viewingsTab, setViewingsTab] = useState<ViewingsTab | null>(null);
+  const viewingsOpen = viewingsTab !== null;
+  const [dayTour, setDayTour] = useState<DayTour | null>(null);
+  const [everydaySettings, setEverydaySettings] = useState<EverydaySettings>(readEveryday);
+  const [everydaySorted, setEverydaySorted] = useState(false);
   const viewings = useViewings();
   const childcare = useChildcare();
   const flood = useFlood();
@@ -262,7 +269,7 @@ export function App(): React.ReactElement {
     campusControllersRef.current.clear();
     setCustomCampusRoutes({});
     setCampusId(id);
-    setSelectedDestinationId(id);
+    setSelectedDestinationId((now) => (now === 'everyday' ? now : id));
     saveCampus(id);
   }, []);
 
@@ -395,6 +402,46 @@ export function App(): React.ReactElement {
     [apartments, selectedApartmentId],
   );
 
+  /** Works out a whole day from one home; null while its data is loading */
+  const everydayFor = useMemo(
+    () =>
+      network && (childcare.data || everydaySettings.centre === 'none')
+        ? everydayPlanner(network, campusDestination, childcare.data ?? [], SUPERMARKETS, slopes, everydaySettings)
+        : null,
+    [network, childcare.data, campusDestination, slopes, everydaySettings],
+  );
+  const mineEveryday = useBatched(mine, everydayFor);
+  const buildingEveryday = useBatched(
+    BUILDINGS,
+    (everydaySorted || compareOpen) && showingBuildings && buildingScores.done === BUILDINGS.length ? everydayFor : null,
+  );
+  const showsEveryday = selectedDestinationId === 'everyday';
+  const showsDay = selectedDestinationId === 'viewings' && dayTour !== null;
+  const activeEveryday = useMemo(
+    () => (everydayFor && activeApartment ? everydayFor(activeApartment) : null),
+    [everydayFor, activeApartment],
+  );
+  const everydayById = useMemo<Record<string, EverydayPlan>>(
+    () => ({
+      ...mineEveryday.values,
+      ...buildingEveryday.values,
+      ...(activeEveryday && activeApartment ? { [activeApartment.id]: activeEveryday } : {}),
+    }),
+    [mineEveryday.values, buildingEveryday.values, activeEveryday, activeApartment],
+  );
+  const handleChangeEveryday = useCallback((s: EverydaySettings) => {
+    setEverydaySettings(s);
+    saveEveryday(s);
+  }, []);
+
+  // Choosing an apartment leaves the viewing day; its button stays, so it can be opened again
+  useEffect(() => {
+    setSelectedDestinationId((now) => (now === 'viewings' ? campusId : now));
+  }, [selectedApartmentId, publicMode, campusId]);
+  useEffect(() => {
+    if (publicMode) setDayTour(null);
+  }, [publicMode]);
+
   // Resolve target Destination (handles 'nearest-supermarket' and 'custom-pin')
   const resolvedDestination = useMemo(() => {
     if (selectedDestinationId === 'nearest-supermarket' && activeApartment) {
@@ -429,6 +476,12 @@ export function App(): React.ReactElement {
     setHoveredPoint(null);
 
     if (networkStatus === 'loading') return;
+
+    if (showsEveryday || showsDay) {
+      setActiveRoute(showsDay ? dayTour.route : activeEveryday?.route ?? null);
+      setRouteLoading(false);
+      return;
+    }
 
     const stepFree = network
       ? routeOnNetwork(network, activeApartment, resolvedDestination, preference)
@@ -469,7 +522,7 @@ export function App(): React.ReactElement {
     return () => {
       controller.abort();
     };
-  }, [activeApartment, resolvedDestination, customCampusRoutes, network, networkStatus, preference]);
+  }, [activeApartment, resolvedDestination, customCampusRoutes, network, networkStatus, preference, showsEveryday, showsDay, dayTour, activeEveryday]);
 
   const compareApartment = useMemo(
     () => apartments.find((a) => a.id === compareId && a.id !== activeApartment?.id) ?? null,
@@ -477,17 +530,22 @@ export function App(): React.ReactElement {
   );
   const compareRoute = useMemo(
     () =>
-      network && compareApartment && resolvedDestination
+      showsDay ? null
+        : showsEveryday ? (compareApartment && everydayFor?.(compareApartment)?.route) ?? null
+        : network && compareApartment && resolvedDestination
         ? routeOnNetwork(network, compareApartment, resolvedDestination, preference)
         : null,
-    [network, compareApartment, resolvedDestination, preference],
+    [network, compareApartment, resolvedDestination, preference, showsDay, showsEveryday, everydayFor],
   );
+
+  // A day is walked in one order only
+  const walkDirection: WalkDirection = showsEveryday || showsDay ? 'outbound' : direction;
 
   // Stop the walk-through whenever the route it follows changes
   useEffect(() => {
     setWalking(false);
     setHoveredPoint(null);
-  }, [activeRoute, direction]);
+  }, [activeRoute, walkDirection]);
 
   // Keep the current view in the address bar so it can be bookmarked or reopened
   useEffect(() => {
@@ -496,7 +554,7 @@ export function App(): React.ReactElement {
       value ? url.searchParams.set(key, value) : url.searchParams.delete(key);
     put('apt', activeApartment && !activeApartment.isCustom ? activeApartment.id : '');
     const pin = selectedDestinationId === 'custom-pin' ? customDestination : null;
-    put('dest', selectedDestinationId);
+    put('dest', selectedDestinationId === 'viewings' ? campusId : selectedDestinationId);
     put('campus', campusId);
     put('list', showingBuildings ? 'buildings' : '');
     put('dlat', pin ? pin.lat.toFixed(6) : '');
@@ -591,6 +649,30 @@ export function App(): React.ReactElement {
       showRouteSummary();
     },
     [handleSetDestinationAt, showRouteSummary],
+  );
+
+  const handleShowEveryday = useCallback((apartmentId: string) => {
+    pickApartment(apartmentId);
+    setSelectedDestinationId('everyday');
+    const home = everythingRef.current.find((a) => a.id === apartmentId);
+    const day = home && everydayFor?.(home);
+    if (day) setShowPoints(day.route.coordinates);
+    showRouteSummary();
+  }, [pickApartment, everydayFor, showRouteSummary]);
+  const handleShowDay = useCallback((tour: DayTour) => {
+    setDayTour(tour);
+    setSelectedDestinationId('viewings');
+    setViewingsTab(null);
+    setShowPoints(tour.route.coordinates);
+    showRouteSummary();
+  }, [showRouteSummary]);
+  const dayStops = useMemo(
+    () => (showsDay ? dayTour.stops : showsEveryday ? activeEveryday?.stops ?? null : null),
+    [showsDay, dayTour, showsEveryday, activeEveryday],
+  );
+  const dayStarts = useMemo(
+    () => (customDestination ? [customDestination, ...destinations] : destinations),
+    [customDestination, destinations],
   );
 
   const measureRoute = useCallback(
@@ -829,12 +911,16 @@ export function App(): React.ReactElement {
 
   const routeSummary = (() => {
     if (!activeRoute) return routeLoading ? 'Finding a route…' : 'No route yet';
-    const walk = getDirectionalProfile(activeRoute, direction);
+    const walk = getDirectionalProfile(activeRoute, walkDirection);
+    if (showsDay || showsEveryday) {
+      return `${showsDay ? `${dayTour.stops.length} viewings` : 'Everyday route'}: ${Math.round(walk.durationSec / 60)} min, ${(walk.distanceM / 1000).toFixed(1)} km`;
+    }
     const to = resolvedDestination?.shortName ?? '';
     return `${Math.max(1, Math.round(walk.durationSec / 60))} min ${direction === 'return' ? 'home from' : 'to'} ${to}, ${Math.round(walk.distanceM)} m`;
   })();
 
   const activeEffort = activeApartment ? effortByApartmentId[activeApartment.id] ?? null : null;
+  const shownGrade = showsDay ? null : showsEveryday ? activeEveryday?.grade : activeEffort?.grade;
 
   return (
     <div className="app-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-slate-950 text-slate-100 md:flex-row">
@@ -890,7 +976,10 @@ export function App(): React.ReactElement {
           places.clear();
           openBrowse();
         }}
-        onOpenViewings={() => setViewingsOpen(true)}
+        onOpenViewings={() => setViewingsTab(Object.values(viewings.viewings).some(isStarted) ? 'compare' : 'plan')}
+        everyday={everydayById}
+        onShowEveryday={handleShowEveryday}
+        onNeedEveryday={setEverydaySorted}
         details={detailsFor}
       />
       </Sheet>
@@ -905,7 +994,7 @@ export function App(): React.ReactElement {
             selectedApartmentId={activeApartment?.id ?? ''}
             resolvedDestinationId={resolvedDestination?.id ?? ''}
             activeRoute={activeRoute}
-            direction={direction}
+            direction={walkDirection}
             hoveredPoint={hoveredPoint}
             slopes={slopes}
             exaggeration={exaggeration}
@@ -921,6 +1010,7 @@ export function App(): React.ReactElement {
             onChangePinDropMode={handleChangePinDropMode}
             onMapPinDrop={handleMapPinDrop}
             compareRoute={compareRoute}
+            stops={dayStops}
             walking={walking}
             onWalkingChange={handleStartWalk}
             onHoverPoint={setHoveredPoint}
@@ -1062,13 +1152,13 @@ export function App(): React.ReactElement {
           label="Route"
           title={
             <span className="flex items-center gap-2">
-              {activeEffort && (
-                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-extrabold ${GRADE_PILL_CLASSES[activeEffort.grade]}`}>
-                  {activeEffort.grade}
+              {shownGrade && (
+                <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-extrabold ${GRADE_PILL_CLASSES[shownGrade]}`}>
+                  {shownGrade}
                   <span className="sr-only"> grade</span>
                 </span>
               )}
-              <span className="truncate">{activeApartment?.name}</span>
+              <span className="truncate">{showsDay ? 'Viewing day' : activeApartment?.name}</span>
             </span>
           }
           sub={routeSummary}
@@ -1099,13 +1189,25 @@ export function App(): React.ReactElement {
           apartment={activeApartment}
           effort={activeEffort}
           campus={campusDestination}
+          everyday={{
+            plan: activeEveryday,
+            ready: everydayFor !== null,
+            failed: networkStatus !== 'loading' && everydayFor === null && (childcare.failed || networkStatus === 'failed'),
+            onRetry: childcare.retry,
+            settings: everydaySettings,
+            onChange: handleChangeEveryday,
+            centres: childcare.data ?? [],
+            shops: SUPERMARKETS,
+          }}
+          dayTour={dayTour}
+          onEditDay={() => setViewingsTab('plan')}
           destinations={destinations}
           customDestination={customDestination}
           selectedDestinationId={selectedDestinationId}
           resolvedDestination={resolvedDestination}
           route={activeRoute}
           routeLoading={routeLoading}
-          direction={direction}
+          direction={walkDirection}
           hoveredPoint={hoveredPoint}
           pinDropMode={pinDropMode}
           onSelectDestination={setSelectedDestinationId}
@@ -1154,14 +1256,19 @@ export function App(): React.ReactElement {
       </nav>
 
       <ViewingsModal
-        open={viewingsOpen && !publicMode}
+        tab={publicMode ? null : viewingsTab}
+        onTab={setViewingsTab}
+        network={network}
+        networkFailed={networkStatus === 'failed'}
+        starts={dayStarts}
+        onShowDay={handleShowDay}
         apartments={everything}
         effortByApartmentId={effortByApartmentId}
         childcareByApartmentId={childcareByApartmentId}
         floodResults={floodResults}
         campusName={campusDestination.shortName}
         state={viewings}
-        onClose={() => setViewingsOpen(false)}
+        onClose={() => setViewingsTab(null)}
         onSelectApartment={handleSelectApartment}
         onDownload={downloadTextFile}
       />
@@ -1173,6 +1280,7 @@ export function App(): React.ReactElement {
         campusPeakByApartmentId={campusPeakByApartmentId}
         childcareByApartmentId={childcareByApartmentId}
         floodResults={floodResults}
+        everyday={everydayById}
         campusName={campusDestination.shortName}
         destinations={destinations}
         selectedApartmentId={activeApartment?.id ?? ''}
