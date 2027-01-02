@@ -20,7 +20,7 @@ export const AreaRentLine: React.FC<{ apartment: { lng: number; lat: number; lay
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="text-slate-400 underline decoration-slate-600 hover:text-sky-300"
+        className="text-slate-300 underline decoration-slate-400 underline-offset-2 hover:text-sky-300"
       >
         {rent.bonds} new rentals, {rent.period}
         {rent.small ? ', a small sample' : ''}
@@ -43,7 +43,7 @@ export const AreaRentsLine: React.FC<{ place: { lng: number; lat: number } }> = 
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="text-slate-400 underline decoration-slate-600 hover:text-sky-300"
+        className="text-slate-300 underline decoration-slate-400 underline-offset-2 hover:text-sky-300"
       >
         New rentals, {rents[0].period}
       </a>

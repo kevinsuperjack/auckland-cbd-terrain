@@ -7,7 +7,9 @@ export interface MergeResult {
   firstId: string;
 }
 
-const keyOf = (a: Apartment) => `${a.name}|${a.address}`.toLowerCase().replace(/\s+/g, ' ').trim();
+export const apartmentMatchKey = (a: Pick<Apartment, 'name' | 'address'>) =>
+  `${a.name}|${a.address}`.toLowerCase().replace(/\s+/g, ' ').trim();
+const keyOf = apartmentMatchKey;
 const PLACEHOLDERS = new Set<unknown>(['', 0, undefined, null, 'UNKNOWN', 'Unknown', 'Unspecified', 'Imported']);
 
 /**

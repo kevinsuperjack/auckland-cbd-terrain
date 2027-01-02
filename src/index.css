@@ -4,6 +4,13 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+  --sheet-half: 0.62;
+  --nav-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  --sheet-bottom: max(var(--nav-height), var(--keyboard, 0px));
+}
+
 html,
 body,
 #root {
@@ -12,13 +19,19 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  background-color: #020617;
 }
 
 @media (pointer: coarse) {
-  button,
+  button:not([data-round-btn]):not(.card-name),
   select,
   input:not([type='range']):not([type='checkbox']) {
     min-height: 44px;
+  }
+
+  button[data-round-btn] {
+    min-height: 36px;
+    min-width: 36px;
   }
 
   /* Below 16px an iPhone zooms the whole page in when a field is tapped, and does not zoom back out */
@@ -28,23 +41,42 @@ body,
   }
 }
 
-/* Plain text links and names keep their line height on touch screens; the row around them is the target */
-@media (pointer: coarse) {
-  button.card-name {
-    min-height: 0;
-  }
-}
-
 button:focus-visible,
 [role='button']:focus-visible,
 a:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:focus-visible,
+svg[tabindex='0']:focus-visible {
   outline: 2px solid #7dd3fc;
   outline-offset: 2px;
 }
 
+/* Dark-themed MapLibre attribution & controls with WCAG AA link contrast (>= 7:1) */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: rgb(2 6 23 / 0.88) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgb(51 65 85 / 0.75);
+  border-radius: 9999px;
+  font-size: 11px;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: #7dd3fc !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
+}
+.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover {
+  color: #bae6fd !important;
+}
+.maplibregl-ctrl-attrib-button {
+  background-color: #0f172a !important;
+  filter: invert(1) brightness(1.2);
+}
+
 @media print {
+  :root {
+    color-scheme: light;
+  }
+
   html,
   body,
   #root {
@@ -102,8 +134,7 @@ input:focus-visible {
   display: none;
 }
 
-/* During a walk only the start and end stay on the map */
-/* A day with numbered stops: the other pins step back. The map sets opacity itself, hence !important */
+/* During a walk only the active route pins stay on the map */
 .has-stops .map-pin:not([data-selected='true']) {
   opacity: 0.3 !important;
 }
@@ -115,11 +146,6 @@ input:focus-visible {
 }
 
 /* Phone layout: a tab bar, and sheets that rest on it or on the keyboard */
-:root {
-  --sheet-half: 0.52;
-  --nav-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
-  --sheet-bottom: max(var(--nav-height), var(--keyboard, 0px));
-}
 .phone-nav {
   height: var(--nav-height);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -127,11 +153,11 @@ input:focus-visible {
 .phone-sheet {
   bottom: var(--sheet-bottom);
   max-height: calc(100dvh - var(--sheet-bottom) - 0.75rem - env(safe-area-inset-top, 0px));
-  box-shadow: 0 -8px 30px rgb(2 6 23 / 0.35);
+  box-shadow: 0 -8px 30px rgb(2 6 23 / 0.45);
   animation: sheet-in 0.34s cubic-bezier(0.32, 0.72, 0, 1);
 }
 .phone-sheet[data-sheet='fit'] {
-  max-height: min(68dvh, calc(100dvh - var(--sheet-bottom) - 0.75rem));
+  max-height: min(68dvh, calc(100dvh - var(--sheet-bottom) - 0.75rem - env(safe-area-inset-top, 0px)));
 }
 .phone-sheet-moves {
   transition:
@@ -182,7 +208,7 @@ input:focus-visible {
     width: 24rem;
   }
   .phone-sheet[data-sheet='fit'] {
-    max-height: calc(100dvh - var(--sheet-bottom) - 0.75rem);
+    max-height: calc(100dvh - var(--sheet-bottom) - 0.75rem - env(safe-area-inset-top, 0px));
   }
   /* No room under the map buttons: pinch, twist and scroll do the same */
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {

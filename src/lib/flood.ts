@@ -83,8 +83,10 @@ export function floodAt(at: { lng: number; lat: number }, data: FloodData): Floo
     const { kind } = f.properties;
     nearest.set(kind, Math.min(nearest.get(kind) ?? Infinity, distanceTo(at.lng, at.lat, f.geometry)));
   }
-  // Where today's storm tide reaches, the higher-sea map says nothing new
-  if ((nearest.get('sea') ?? Infinity) <= CLOSE_M) nearest.delete('seaRise');
+  // Where today's storm tide already reaches at least as close, the higher-sea map says nothing new
+  const seaD = nearest.get('sea') ?? Infinity;
+  const riseD = nearest.get('seaRise') ?? Infinity;
+  if (seaD <= CLOSE_M && (seaD === 0 || seaD <= riseD)) nearest.delete('seaRise');
   const findings = [...nearest]
     .map(([kind, distanceM]) => ({ kind, distanceM }))
     .filter((f) => f.distanceM <= (f.kind === 'flow' ? FLOW_CLOSE_M : CLOSE_M))

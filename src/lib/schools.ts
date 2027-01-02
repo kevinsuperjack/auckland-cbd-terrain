@@ -49,6 +49,8 @@ export interface LocalSchool extends School {
   /** in/out = clear of the boundary, edge = too close to tell, none = no zone published for this school */
   zone: ZoneStatus;
   zoneFrom: number | null;
+  /** Set when the apartment is currently in zone, but a published future zone excludes or shrinks past it */
+  zoneUntil?: number | null;
 }
 
 export function schoolLevels(type: string): SchoolLevel[] {
@@ -138,20 +140,39 @@ export function zonePosition(lng: number, lat: number, polygons: number[][][][])
 export function localSchools(at: { lng: number; lat: number }, data: SchoolData): LocalSchool[] {
   const rank: Record<ZoneStatus, number> = { in: 0, edge: 1, out: 2, none: 2 };
   const all = data.schools.map((school): LocalSchool => {
-    let zone: ZoneStatus = 'none';
-    let zoneFrom: number | null = null;
+    let currentZone: ZoneStatus = 'none';
+    let futureZone: ZoneStatus = 'none';
+    let futureDate: number | null = null;
     for (const z of data.zones) {
       if (z.schoolId !== school.id) continue;
       const { inside, edgeM } = zonePosition(at.lng, at.lat, z.polygons);
       const status: ZoneStatus = edgeM < EDGE_M ? 'edge' : inside ? 'in' : 'out';
-      const better = zone === 'none' || rank[status] < rank[zone];
-      // A zone already in force wins over one that starts later
-      if (better || (status === zone && z.effective === null)) {
-        zone = status;
-        zoneFrom = z.effective;
+      if (z.effective === null) {
+        if (currentZone === 'none' || rank[status] < rank[currentZone]) currentZone = status;
+      } else if (futureZone === 'none' || rank[status] < rank[futureZone]) {
+        futureZone = status;
+        futureDate = z.effective;
       }
     }
-    return { ...school, zone, zoneFrom, distanceM: haversineDistanceM(at.lng, at.lat, school.lng, school.lat) };
+    let zone: ZoneStatus = currentZone;
+    let zoneFrom: number | null = null;
+    let zoneUntil: number | null = null;
+    if (currentZone === 'none' && futureZone !== 'none') {
+      zone = futureZone;
+      zoneFrom = futureDate;
+    } else if (futureZone !== 'none' && rank[futureZone] < rank[currentZone]) {
+      zone = futureZone;
+      zoneFrom = futureDate;
+    } else if (currentZone === 'in' && futureZone !== 'none' && rank[futureZone] > rank[currentZone]) {
+      zoneUntil = futureDate;
+    }
+    return {
+      ...school,
+      zone,
+      zoneFrom,
+      ...(zoneUntil ? { zoneUntil } : {}),
+      distanceM: haversineDistanceM(at.lng, at.lat, school.lng, school.lat),
+    };
   });
   all.sort((a, b) => rank[a.zone] - rank[b.zone] || a.distanceM - b.distanceM);
   const zoned = all.filter((s) => rank[s.zone] < 2);

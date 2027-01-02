@@ -44,12 +44,15 @@ export const EMPTY_VIEWING: Viewing = {
   status: 'none', viewingAt: '', ratings: {}, healthyHomes: false, notes: '', photoIds: [], updatedAt: 0,
 };
 
+const VALID_VIEWING_AT = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
+const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype']);
+
 /** Accepts anything, returns only well-formed records: files and browser storage can be old or damaged. */
 export function cleanViewings(raw: unknown): Viewings {
   const out: Viewings = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!value || typeof value !== 'object' || id === '__proto__') continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value) || FORBIDDEN_IDS.has(id)) continue;
     const v = value as Record<string, unknown>;
     const given = (v.ratings && typeof v.ratings === 'object' ? v.ratings : {}) as Record<string, unknown>;
     const ratings: Viewing['ratings'] = {};
@@ -57,13 +60,17 @@ export function cleanViewings(raw: unknown): Viewings {
       const rating = RATINGS.find((r) => r.id === given[c.id]);
       if (rating) ratings[c.id] = rating.id;
     }
+    const rawAt = typeof v.viewingAt === 'string' ? v.viewingAt.slice(0, 16) : '';
+    const validAt = VALID_VIEWING_AT.test(rawAt) && !Number.isNaN(Date.parse(rawAt)) ? rawAt : '';
     out[id] = {
       status: STATUSES.find((s) => s.id === v.status)?.id ?? 'none',
-      viewingAt: typeof v.viewingAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v.viewingAt) ? v.viewingAt : '',
+      viewingAt: validAt,
       ratings,
       healthyHomes: v.healthyHomes === true,
-      notes: typeof v.notes === 'string' ? v.notes : '',
-      photoIds: Array.isArray(v.photoIds) ? v.photoIds.filter((p): p is string => typeof p === 'string') : [],
+      notes: typeof v.notes === 'string' ? v.notes.slice(0, 20_000) : '',
+      photoIds: Array.isArray(v.photoIds)
+        ? v.photoIds.filter((p): p is string => typeof p === 'string' && p.length > 0 && p.length <= 128).slice(0, 50)
+        : [],
       updatedAt: typeof v.updatedAt === 'number' && Number.isFinite(v.updatedAt) ? v.updatedAt : 0,
     };
   }

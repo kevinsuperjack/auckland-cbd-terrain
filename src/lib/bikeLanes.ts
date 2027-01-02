@@ -46,6 +46,21 @@ export function parseBikeLanes(geojson: BikeLaneGeoJson): BikeLanes {
   return { geojson, lanes };
 }
 
+let pendingBikes: Promise<BikeLanes> | null = null;
+export function loadBikeLanes(): Promise<BikeLanes> {
+  pendingBikes ??= fetch('./data/bike-lanes.json')
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then(parseBikeLanes)
+    .catch((err) => {
+      pendingBikes = null;
+      throw err;
+    });
+  return pendingBikes;
+}
+
 /** Straight-line distance to the closest part of each lane, nearest first. */
 export function lanesNear(lanes: BikeLane[], at: { lng: number; lat: number }): (BikeLane & { distanceM: number })[] {
   const ky = 111_195;

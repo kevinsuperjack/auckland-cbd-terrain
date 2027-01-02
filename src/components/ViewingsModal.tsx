@@ -41,6 +41,7 @@ export const ViewingsModal: React.FC<{
 }> = ({ tab, onTab, network, networkFailed, starts, onShowDay, apartments, effortByApartmentId, childcareByApartmentId, floodResults, campusName, state, onClose, onSelectApartment, onDownload }) => {
   const sheet = useRef<HTMLDivElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
+  const backdropDown = useRef(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const open = tab !== null;
@@ -77,10 +78,21 @@ export const ViewingsModal: React.FC<{
       if (data?.kind !== 'terrain-viewings') throw new Error('not a backup');
       const incoming = cleanViewings(data.viewings);
       let lost = 0;
-      for (const id of Object.values(incoming).flatMap((v) => v.photoIds)) {
+      const validPhotos = new Set<string>();
+      for (const id of new Set(Object.values(incoming).flatMap((v) => v.photoIds))) {
         const photo = data.photos && Object.hasOwn(data.photos, id) ? data.photos[id] : undefined;
-        if (isPhoto(photo)) await putPhoto(id, photo).catch(() => lost++);
-        else lost++;
+        if (isPhoto(photo)) {
+          const saved = await putPhoto(id, photo).then(() => true, () => false);
+          if (saved) validPhotos.add(id);
+          else lost++;
+        } else {
+          const existing = await getPhoto(id).catch(() => undefined);
+          if (existing) validPhotos.add(id);
+          else lost++;
+        }
+      }
+      for (const v of Object.values(incoming)) {
+        v.photoIds = v.photoIds.filter((id) => validPhotos.has(id));
       }
       state.replaceAll(mergeViewings(state.latest.current, incoming));
       setMessage(
@@ -93,16 +105,34 @@ export const ViewingsModal: React.FC<{
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Viewings" className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-3 md:items-center md:p-4" onClick={onClose}>
-      <div ref={sheet} tabIndex={-1} onClick={(e) => e.stopPropagation()} className="flex max-h-full w-full max-w-7xl flex-col overflow-hidden rounded-t-[20px] border md:max-h-[92dvh] md:rounded-2xl border-slate-700 bg-slate-900 text-slate-100 shadow-2xl outline-none">
+    <div
+      className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)] md:items-center md:p-4"
+      onPointerDown={(e) => {
+        backdropDown.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (backdropDown.current && e.target === e.currentTarget) onClose();
+        backdropDown.current = false;
+      }}
+    >
+      <div
+        ref={sheet}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="viewings-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-full w-full max-w-7xl flex-col overflow-hidden rounded-t-[20px] border md:max-h-[92dvh] md:rounded-2xl border-slate-700 bg-slate-900 text-slate-100 shadow-2xl outline-none"
+      >
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-3">
-          <h2 className="-order-2 min-w-0 flex-1 basis-[70%] md:order-none text-base font-bold md:basis-auto">Viewings</h2>
-          <div role="group" aria-label="What to show" className="grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 md:w-auto">
+          <h2 id="viewings-modal-title" className="-order-2 min-w-0 flex-1 basis-[70%] md:order-none text-base font-bold md:basis-auto">Viewings</h2>
+          <div role="tablist" aria-label="Viewings sections" className="grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 md:w-auto">
             {([['plan', 'Plan a day'], ['compare', `Side by side (${columns.length})`]] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
-                aria-pressed={tab === id}
+                role="tab"
+                aria-selected={tab === id}
                 onClick={() => onTab(id)}
                 className={`min-h-9 rounded-md px-3 text-xs font-semibold ${tab === id ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`}
               >
@@ -134,7 +164,7 @@ export const ViewingsModal: React.FC<{
             </>
           )}
           <button type="button" onClick={onClose} aria-label="Close viewings" className={`${TOOL} -order-1 md:order-none`}>
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
           {message && tab === 'compare' && <p role="status" className="w-full text-xs text-sky-200">{message}</p>}
         </div>
@@ -160,7 +190,7 @@ export const ViewingsModal: React.FC<{
                 <tr className="border-b border-slate-800">
                   <th scope="col" className={HEAD}>Apartment</th>
                   {columns.map(({ apt, v }) => (
-                    <th key={apt.id} scope="col" className={`${CELL} ${v.status === 'out' ? 'opacity-60' : ''}`}>
+                    <th key={apt.id} scope="col" className={`${CELL} ${v.status === 'out' ? 'bg-slate-950/50 text-slate-400' : ''}`}>
                       <button
                         type="button"
                         onClick={() => {

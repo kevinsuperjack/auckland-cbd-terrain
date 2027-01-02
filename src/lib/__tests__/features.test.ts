@@ -260,8 +260,12 @@ describe('flood maps', () => {
     expect(check(part('flow', line(0)))!.level).toBe('close');
     expect(check(part('flow', line(30)))!.level).toBe('clear');
   });
-  it('drops the higher-sea finding where the sea already reaches today', () => {
-    expect(check(part('sea', box(20, 90)), part('seaRise', box(-5, 90)))!.findings.map((f) => f.kind)).toEqual(['sea']);
+  it('drops the higher-sea finding where the sea already reaches today, but keeps seaRise when only seaRise floods the pin', () => {
+    expect(check(part('sea', box(-5, 90)), part('seaRise', box(-15, 90)))!.findings.map((f) => f.kind)).toEqual(['sea']);
+    expect(check(part('sea', box(15, 90)), part('seaRise', box(20, 90)))!.findings.map((f) => f.kind)).toEqual(['sea']);
+    const coastalRise = check(part('sea', box(20, 90)), part('seaRise', box(-5, 90)))!;
+    expect(coastalRise.level).toBe('inside');
+    expect(coastalRise.findings.map((f) => f.kind)).toEqual(['seaRise', 'sea']);
   });
   it('gives no answer outside the mapped area', () => {
     expect(floodAt({ lng: 174.9, lat: -36.85 }, parseFlood([part('plain', box(60, 80))]))).toBeNull();

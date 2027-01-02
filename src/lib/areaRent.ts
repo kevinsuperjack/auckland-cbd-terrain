@@ -29,10 +29,14 @@ export function inRing(lng: number, lat: number, ring: [number, number][]): bool
   return inside;
 }
 
-function quarterLabel(start: string): string {
+export function quarterLabel(start: string): string {
   const [year, month] = start.split('-').map(Number);
-  const name = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString('en-NZ', { month: 'short' });
-  return `${name(month)} to ${name(month + 2)} ${year}`;
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month + 1, 1);
+  const fmt = (d: Date, withYear: boolean) =>
+    d.toLocaleDateString('en-NZ', withYear ? { month: 'short', year: 'numeric' } : { month: 'short' });
+  const sameYear = startDate.getFullYear() === endDate.getFullYear();
+  return `${fmt(startDate, !sameYear)} to ${fmt(endDate, true)}`;
 }
 
 /** What other apartments with as many bedrooms rent for in the same small area. */

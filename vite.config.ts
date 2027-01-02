@@ -19,13 +19,19 @@ function privateData(): Plugin {
     resolveId: (id) => (id === ID ? `\0${ID}` : undefined),
     load(id) {
       if (id !== `\0${ID}`) return undefined;
-      const read = (name: string, fallback: string) => {
+      const readJson = (name: string, fallback: unknown) => {
         const file = new URL(name, PRIVATE_DIR);
         if (!include || !existsSync(file)) return fallback;
         this.addWatchFile(file.pathname);
-        return JSON.stringify(JSON.parse(readFileSync(file, 'utf8')));
+        return JSON.parse(readFileSync(file, 'utf8'));
       };
-      return `export const apartments = ${read('apartments.json', '[]')};\nexport const settings = ${read('settings.json', '{}')};`;
+      const apartments = readJson('apartments.json', []);
+      const rawSettings = readJson('settings.json', {}) as Record<string, unknown>;
+      // Never serialize server/CLI-only keys such as spreadsheetId into browser bundles
+      const safeSettings: Record<string, unknown> = {};
+      if (typeof rawSettings.weeklyCapNzd === 'number') safeSettings.weeklyCapNzd = rawSettings.weeklyCapNzd;
+      if (typeof rawSettings.defaultCampusId === 'string') safeSettings.defaultCampusId = rawSettings.defaultCampusId;
+      return `export const apartments = ${JSON.stringify(apartments)};\nexport const settings = ${JSON.stringify(safeSettings)};`;
     },
   };
 }
@@ -33,4 +39,15 @@ function privateData(): Plugin {
 export default defineConfig({
   plugins: [react(), privateData()],
   base: process.env.VITE_BASE_PATH || './',
+  build: {
+    chunkSizeWarningLimit: 850,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          maplibre: ['maplibre-gl'],
+          react: ['react', 'react-dom'],
+        },
+      },
+    },
+  },
 });

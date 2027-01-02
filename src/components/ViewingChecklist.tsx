@@ -95,9 +95,8 @@ export const ViewingChecklist: React.FC<{ apartment: { id: string; name: string 
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`Viewing checklist for ${apartment.name}`}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[28px] w-full items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white"
+        className="flex min-h-10 w-full items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white"
       >
         <ClipboardCheck className="h-4 w-4 shrink-0 text-amber-300" aria-hidden />
         <span className="shrink-0">Viewing checklist</span>
@@ -158,7 +157,7 @@ export const ViewingChecklist: React.FC<{ apartment: { id: string; name: string 
             ))}
           </ul>
 
-          <label className="flex min-h-[32px] items-center gap-2 text-slate-200">
+          <label className="flex min-h-10 items-center gap-2.5 text-slate-200">
             <input type="checkbox" checked={v.healthyHomes} onChange={(e) => set({ healthyHomes: e.target.checked })} className="h-4 w-4 accent-emerald-500" />
             I have seen the Healthy Homes statement
           </label>
@@ -175,27 +174,35 @@ export const ViewingChecklist: React.FC<{ apartment: { id: string; name: string 
                   <li key={id} className="relative">
                     <Photo id={id} label={`Photo ${i + 1} of ${apartment.name}`} className="h-20 w-full rounded-lg" />
                     {confirming === id ? (
-                      <button
-                        type="button"
-                        autoFocus
-                        onBlur={() => setConfirming('')}
-                        onClick={() => {
-                          state.change(apartment.id, (now) => ({ photoIds: now.photoIds.filter((p) => p !== id) }));
-                          deletePhoto(id).catch(() => undefined);
-                          setConfirming('');
-                        }}
-                        className="absolute inset-x-1 bottom-1 min-h-[32px] rounded bg-rose-600 font-semibold text-white"
-                      >
-                        Delete?
-                      </button>
+                      <div className="absolute inset-x-1 bottom-1 flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            state.change(apartment.id, (now) => ({ photoIds: now.photoIds.filter((p) => p !== id) }));
+                            deletePhoto(id).catch(() => undefined);
+                            setConfirming('');
+                          }}
+                          className="min-h-8 flex-1 rounded bg-rose-600 px-1.5 font-semibold text-white hover:bg-rose-500"
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirming('')}
+                          className="min-h-8 rounded bg-slate-900/95 px-2 font-semibold text-slate-200 hover:bg-slate-800"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
+                        data-round-btn
                         aria-label={`Delete photo ${i + 1}`}
                         onClick={() => setConfirming(id)}
-                        className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/80 text-white hover:bg-rose-600"
+                        className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/85 text-white hover:bg-rose-600"
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-4 w-4" aria-hidden />
                       </button>
                     )}
                   </li>

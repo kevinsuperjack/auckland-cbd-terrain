@@ -110,6 +110,8 @@ export const PlacesBar: React.FC<{
       <div className="pointer-events-auto relative w-full md:w-72">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
         <input
+          id="places-search"
+          name="placesSearch"
           type="text"
           value={filter.query}
           onChange={(e) => {
@@ -134,17 +136,17 @@ export const PlacesBar: React.FC<{
             aria-label="Clear place search"
             className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-slate-300 hover:text-white"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
         )}
       </div>
       <div
         role="group"
-        aria-label="Place categories"
+        aria-label="Map overlays and place categories"
         onWheel={(e) => {
           e.currentTarget.scrollLeft += e.deltaY; // a mouse has no sideways swipe
         }}
-        className="chip-row pointer-events-auto -mx-3 flex max-w-[calc(100%+1.5rem)] gap-1.5 overflow-x-auto px-3 py-1"
+        className="chip-row pointer-events-auto -mx-3 flex max-w-[calc(100%+1.5rem)] items-center gap-1.5 overflow-x-auto px-3 pr-8 py-1 [mask-image:linear-gradient(to_right,black_0,black_calc(100%-24px),transparent_100%)]"
       >
         <button type="button" aria-pressed={bikesOn} onClick={onToggleBikes} className={chip(bikesOn)}>
           <Bike className={`h-3.5 w-3.5 ${bikesOn ? '' : 'text-teal-300'}`} aria-hidden />
@@ -158,6 +160,7 @@ export const PlacesBar: React.FC<{
           <Mountain className={`h-3.5 w-3.5 ${volcanoesOn ? '' : 'text-red-300'}`} aria-hidden />
           Volcanoes
         </button>
+        <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-slate-600/80" />
         {PLACE_CATEGORIES.map((c) => (
           <button
             key={c.id}
@@ -199,7 +202,7 @@ export const PlacesResults: React.FC<{
       open={sheet.open && !selectedId && !covered}
       detents={LIST_DETENTS}
       label="Place results"
-      title={<span aria-live="polite">{places.loading ? 'Loading places…' : `${results.length} ${title.toLowerCase()}`}</span>}
+      title={places.loading ? 'Loading places…' : `${results.length} ${title.toLowerCase()}`}
       sub={`Step-free walk from ${fromName}`}
       closeLabel="Close place results"
       onClose={onClose}
@@ -207,6 +210,9 @@ export const PlacesResults: React.FC<{
       desktopHeader
       desktopBodyClass="min-h-0 flex-1 overflow-y-auto"
     >
+      <p role="status" aria-live="polite" className="sr-only">
+        {places.loading ? 'Loading places…' : `${results.length} ${title.toLowerCase()} found`}
+      </p>
       <div className="border-b border-slate-800 px-4 py-2 md:px-3">
         <div className="flex gap-2">
           <select

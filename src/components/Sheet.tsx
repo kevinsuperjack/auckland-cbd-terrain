@@ -5,23 +5,30 @@ import { settle, type Detent } from '../lib/sheet';
 const PHONE = '(max-width: 767.98px), (max-height: 499.98px)';
 /** A phone on its side: sheets sit at the left and use the whole height */
 const SIDEWAYS = '(min-width: 600px) and (max-height: 499.98px)';
-export const isSideways = () => window.matchMedia(SIDEWAYS).matches;
+export const isSideways = () => typeof window !== 'undefined' && window.matchMedia(SIDEWAYS).matches;
 /** Share of the screen above the tab bar that a half-open sheet takes; `--sheet-half` in index.css is the same */
-export const halfShare = () => (isSideways() ? 0.96 : 0.52);
+export const halfShare = () => (isSideways() ? 0.96 : 0.54);
 export const SIDE_SHEET_PX = 384;
 const subscribe = (cb: () => void) => {
   const mq = window.matchMedia(PHONE);
+  const sw = window.matchMedia(SIDEWAYS);
   mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
+  sw.addEventListener('change', cb);
+  window.addEventListener('resize', cb);
+  return () => {
+    mq.removeEventListener('change', cb);
+    sw.removeEventListener('change', cb);
+    window.removeEventListener('resize', cb);
+  };
 };
-export const isPhone = () => window.matchMedia(PHONE).matches;
+export const isPhone = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
 /** True while the phone layout is showing (the same rule Tailwind calls below `md`) */
-export const useIsPhone = () => useSyncExternalStore(subscribe, isPhone);
+export const useIsPhone = () => useSyncExternalStore(subscribe, isPhone, () => false);
 
 export const PEEK_PX = 80;
 const HEIGHT: Record<Detent, string> = {
   peek: `${PEEK_PX}px`,
-  half: 'calc((100dvh - var(--sheet-bottom)) * var(--sheet-half))',
+  half: 'min(calc(100dvh - var(--sheet-bottom) - 0.75rem - env(safe-area-inset-top, 0px)), calc((100dvh - var(--nav-height)) * var(--sheet-half)))',
   full: 'calc(100dvh - var(--sheet-bottom) - 0.75rem - env(safe-area-inset-top, 0px))',
   fit: 'auto',
 };
@@ -29,7 +36,7 @@ const DRAG_START_PX = 6;
 
 /** The list panels beside the map on a computer */
 export const SIDE_PANEL =
-  'absolute z-10 flex flex-col border border-slate-700 bg-slate-950/95 text-slate-100 shadow-2xl bottom-3 left-3 top-[7.75rem] w-80 rounded-xl overflow-hidden';
+  'absolute z-10 flex flex-col border border-slate-700 bg-slate-950/95 text-slate-100 shadow-2xl bottom-3 left-3 top-[7.5rem] w-80 rounded-xl overflow-hidden';
 export const LIST_DETENTS: Detent[] = ['peek', 'half', 'full'];
 
 export interface ListSheet {
@@ -78,11 +85,32 @@ export const Sheet: React.FC<SheetProps> = ({
   const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; h: number; on: boolean; at: number; lastY: number; v: number } | null>(null);
   const suppressClick = useRef(false);
+  const closingRef = useRef(false);
+  const timersRef = useRef<{ click?: number; close?: number }>({});
 
   const live = useRef({ detent, detents, onDetent, onClose });
   useLayoutEffect(() => {
     live.current = { detent, detents, onDetent, onClose };
   });
+
+  useEffect(() => {
+    if (open) {
+      closingRef.current = false;
+      if (timersRef.current.close) {
+        window.clearTimeout(timersRef.current.close);
+        timersRef.current.close = undefined;
+      }
+    } else if (phone && root.current?.contains(document.activeElement)) {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    }
+  }, [open, phone]);
+
+  useEffect(() => {
+    return () => {
+      if (timersRef.current.click) window.clearTimeout(timersRef.current.click);
+      if (timersRef.current.close) window.clearTimeout(timersRef.current.close);
+    };
+  }, []);
 
   const begin = (x: number, y: number) => {
     drag.current = { x, y, h: root.current?.offsetHeight ?? 0, on: false, at: performance.now(), lastY: y, v: 0 };
@@ -114,7 +142,8 @@ export const Sheet: React.FC<SheetProps> = ({
     const d = drag.current;
     const el = root.current;
     drag.current = null;
-    window.setTimeout(() => {
+    if (timersRef.current.click) window.clearTimeout(timersRef.current.click);
+    timersRef.current.click = window.setTimeout(() => {
       suppressClick.current = false; // a later keyboard or screen reader press must still work
     }, 100);
     if (!d?.on || !el) return;
@@ -130,16 +159,23 @@ export const Sheet: React.FC<SheetProps> = ({
       const px: Record<Detent, number> = { peek: PEEK_PX, half: room * halfShare(), full: room - 12, fit: d.h };
       to = settle(height, v, ids.map((id) => ({ id, height: px[id] })), from);
     }
+    if (to === 'closed') closingRef.current = true;
     // Put the resting style back first; the transition then runs from where the finger left it
     setDragging(false);
     requestAnimationFrame(() => {
-      el.style.transform = '';
-      el.style.height = to === 'closed' ? HEIGHT[from] : HEIGHT[to];
       if (to === 'closed') {
-        // Slide the rest of the way out before it goes
+        el.style.height = HEIGHT[from];
         el.style.transform = 'translateY(110%)';
-        window.setTimeout(close, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
-      } else if (to !== from) change?.(to);
+        if (timersRef.current.close) window.clearTimeout(timersRef.current.close);
+        timersRef.current.close = window.setTimeout(() => {
+          closingRef.current = false;
+          close();
+        }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+      } else {
+        el.style.transform = '';
+        el.style.height = HEIGHT[to];
+        if (to !== from) change?.(to);
+      }
     });
   };
 
@@ -151,7 +187,10 @@ export const Sheet: React.FC<SheetProps> = ({
     const start = (e: TouchEvent) => {
       if (drag.current?.on) return; // a second finger does not interrupt a drag
       const target = e.target as HTMLElement;
-      mode = e.touches.length > 1 || target.closest('input[type="range"]') ? 'scroll' : 'undecided';
+      mode =
+        e.touches.length > 1 || target.closest('input[type="range"], [data-no-sheet-drag], svg')
+          ? 'scroll'
+          : 'undecided';
       for (let n: HTMLElement | null = target; mode === 'undecided' && n; n = n.parentElement) {
         if (n.scrollTop > 0) mode = 'scroll';
         if (n === el) break;
@@ -197,7 +236,7 @@ export const Sheet: React.FC<SheetProps> = ({
   // Drags write to the style directly, so React must set it again whenever the resting height changes
   useLayoutEffect(() => {
     const el = root.current;
-    if (!el || dragging) return;
+    if (!el || dragging || closingRef.current) return;
     el.style.height = phone ? HEIGHT[detent] : '';
     el.style.transform = '';
   }, [phone, detent, dragging, open]);
@@ -205,6 +244,13 @@ export const Sheet: React.FC<SheetProps> = ({
   const steps = detents.length > 1;
   const taller = detents[detents.indexOf(detent) + 1];
   const showHeader = phone || desktopHeader;
+  const sectionInert = phone && !open;
+  const bodyInert = phone && (!open || (detent === 'peek' && !dragging));
+
+  useLayoutEffect(() => {
+    if (root.current) root.current.inert = sectionInert;
+    if (body.current) body.current.inert = bodyInert;
+  }, [sectionInert, bodyInert]);
 
   return (
     <section
@@ -246,33 +292,34 @@ export const Sheet: React.FC<SheetProps> = ({
             }
           }}
         >
-          {phone && <div aria-hidden className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-slate-500" />}
-          <div className={`flex items-center gap-1 ${phone ? 'h-[66px] pl-4 pr-2' : 'border-b border-slate-800 py-2 pl-3 pr-2'}`}>
-            {phone && steps ? (
+          {phone && <div aria-hidden className="mx-auto mt-1.5 h-[5px] w-9 rounded-full bg-slate-500" />}
+          <div className={`flex items-center gap-1 ${phone ? 'h-[58px] pl-4 pr-2' : 'border-b border-slate-800 py-2 pl-3 pr-2'}`}>
+            <div className="relative min-w-0 flex-1">
+              <Heading title={title} sub={sub} phone={phone} />
+              {phone && steps && (
+                <button
+                  type="button"
+                  data-round-btn
+                  aria-label={`${label} panel: ${taller ? 'expand' : 'shrink'}`}
+                  className="absolute inset-0 rounded-lg"
+                  onClick={() => onDetent?.(taller ?? detents[0])}
+                />
+              )}
+            </div>
+            {phone && actions}
+            {(phone || desktopClose) && (
               <button
                 type="button"
-                className="min-w-0 flex-1 text-left"
-                onClick={() => onDetent?.(taller ?? detents[0])}
+                data-round-btn
+                onClick={onClose}
+                aria-label={closeLabel}
+                className={`flex shrink-0 items-center justify-center rounded-full ${phone ? 'h-11 w-11' : 'h-8 w-8 hover:bg-slate-800'}`}
               >
-                <Heading title={title} sub={sub} phone />
-                <span className="sr-only">{taller ? 'Make larger' : 'Make smaller'}</span>
+                <span className={phone ? 'flex h-[30px] w-[30px] items-center justify-center rounded-full bg-slate-800 text-slate-200' : ''}>
+                  <X className="h-4 w-4" aria-hidden />
+                </span>
               </button>
-            ) : (
-              <div className="min-w-0 flex-1">
-                <Heading title={title} sub={sub} phone={phone} />
-              </div>
             )}
-            {phone && actions}
-            {(phone || desktopClose) && <button
-              type="button"
-              onClick={onClose}
-              aria-label={closeLabel}
-              className={`flex shrink-0 items-center justify-center rounded-full ${phone ? 'h-11 w-11' : 'h-8 w-8 hover:bg-slate-800'}`}
-            >
-              <span className={phone ? 'flex h-[30px] w-[30px] items-center justify-center rounded-full bg-slate-800 text-slate-200' : ''}>
-                <X className="h-4 w-4" aria-hidden />
-              </span>
-            </button>}
           </div>
         </div>
       )}
@@ -293,7 +340,7 @@ export const Sheet: React.FC<SheetProps> = ({
 
 const Heading: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; phone: boolean }> = ({ title, sub, phone }) => (
   <>
-    <h2 className={`truncate font-bold ${phone ? 'text-[17px] leading-snug' : 'text-sm'}`}>{title}</h2>
-    {sub && <p className={`truncate text-slate-400 ${phone ? 'text-[13px]' : 'text-xs'}`}>{sub}</p>}
+    <h2 className={`truncate font-bold ${phone ? 'text-[16px] leading-snug' : 'text-sm'}`}>{title}</h2>
+    {sub && <p className={`truncate text-slate-400 ${phone ? 'text-[12px]' : 'text-xs'}`}>{sub}</p>}
   </>
 );

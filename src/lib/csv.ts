@@ -38,7 +38,7 @@ function parseRentValue(raw: unknown): number {
 
 function parseOptionalNumber(raw: unknown, fallback = 0): number {
   if (typeof raw === 'number') {
-    return Number.isFinite(raw) ? raw : fallback;
+    return Number.isFinite(raw) && raw >= 0 ? raw : fallback;
   }
   if (typeof raw !== 'string') {
     return fallback;
@@ -48,7 +48,7 @@ function parseOptionalNumber(raw: unknown, fallback = 0): number {
     return fallback;
   }
   const num = Number(cleaned);
-  return Number.isFinite(num) ? num : fallback;
+  return Number.isFinite(num) && num >= 0 ? num : fallback;
 }
 
 function parseCoordinate(raw: unknown): number {
@@ -401,6 +401,19 @@ export function parseApartmentsJson(jsonText: string, capNzd = settings.weeklyCa
       agentContact: optionalText(obj.agentContact),
       listingUrl: parseWebUrl(obj.listingUrl),
       viewingUrl: parseWebUrl(obj.viewingUrl),
+      otherUnits: Array.isArray(obj.otherUnits)
+        ? obj.otherUnits
+            .filter((u): u is { label: string; url?: string } =>
+              Boolean(u && typeof u === 'object' && typeof (u as { label?: unknown }).label === 'string'),
+            )
+            .flatMap((u) => {
+              const label = u.label.trim();
+              const url = parseWebUrl(u.url);
+              return label && url ? [{ label, url }] : [];
+            })
+        : undefined,
+      listingCheckedOn: optionalText(obj.listingCheckedOn),
+      listingGone: typeof obj.listingGone === 'boolean' ? obj.listingGone : undefined,
       isCustom: true,
     });
   }
@@ -409,7 +422,13 @@ export function parseApartmentsJson(jsonText: string, capNzd = settings.weeklyCa
 }
 
 function escapeCsvCell(value: string | number): string {
-  const str = String(value ?? '');
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : '';
+  }
+  let str = String(value ?? '');
+  if (/^[\t\r ]*[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -534,6 +553,7 @@ export function exportComparisonJson(
         applicationStatus: _appStatus,
         privateNotes: _notes,
         agentContact: _contact,
+        moveInDate: _moveInDate,
         listingUrl: _listing,
         viewingUrl: _viewing,
         otherUnits: _others,

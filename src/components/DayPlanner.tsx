@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { CalendarPlus, Copy, Map as MapIcon, X } from 'lucide-react';
 import { joinRoutes, reverseRoute, type Leg, type Stop } from '../lib/everyday';
-import { routeOnNetwork, type StreetNetwork } from '../lib/network';
+import { routeOnNetwork, snapAddress, type StreetNetwork } from '../lib/network';
 import {
   aucklandDate, bookedOn, calendarFile, clock, MAX_STOPS, planDay, readDay, saveDay, SPARE_MIN, toMinutes, type DaySettings,
 } from '../lib/viewingDay';
@@ -88,9 +88,9 @@ export const DayPlanner: React.FC<{
   const result = useMemo(() => {
     if (!network) return null;
     const all = chosen.map((id) => byId.get(id)!);
-    // Everything has to be reachable from one place: the start, or the first viewing in the list
-    const hub = startAt ?? all[0];
-    const reachable = all.filter((a) => a === hub || route(hub, a) !== null);
+    // Everything has to be reachable from one place: the start, or the first routable viewing in the list
+    const hub = startAt ?? all.find((a) => snapAddress(network, a) !== null) ?? all[0];
+    const reachable = hub ? all.filter((a) => a === hub || route(hub, a) !== null) : [];
     const away = all.filter((a) => !reachable.includes(a));
     const plan = planDay(
       reachable.map((a) => ({ id: a.id, booked: booked(a.id) })),
@@ -196,7 +196,7 @@ export const DayPlanner: React.FC<{
                         className="min-h-10 w-[7.25rem] rounded-lg border border-slate-700 bg-slate-950 px-2 text-sm [color-scheme:dark]"
                       />
                       {booked(a.id) !== null && (
-                        <button type="button" aria-label={`Clear the booked time for ${a.name}`} onClick={() => setTime(a.id, '')} className="flex h-10 w-9 items-center justify-center text-slate-400 hover:text-white">
+                        <button type="button" aria-label={`Clear the booked time for ${a.name}`} onClick={() => setTime(a.id, '')} className="flex h-10 w-11 items-center justify-center text-slate-400 hover:text-white">
                           <X className="h-4 w-4" aria-hidden />
                         </button>
                       )}
@@ -236,7 +236,7 @@ export const DayPlanner: React.FC<{
           <p className="mt-2 text-sm text-slate-300">Tick or add the apartments you want to see. The order and times appear here.</p>
         ) : (
           <>
-            {legs.length > 0 && (
+            {legs.length > 0 && last && (
               <p className="text-xs text-slate-400">
                 {sum((l) => l.route.durationSec / 60)} min of walking, {(sum((l) => l.route.distanceM) / 1000).toFixed(1)} km, up {sum((l) => l.route.outboundAscentM)} m. Done by {clock(last.end)}.
               </p>
@@ -277,7 +277,12 @@ export const DayPlanner: React.FC<{
                 Left out, because no step-free walk was found: {result!.away.map((a) => a.name).join(', ')}.
               </p>
             )}
-            {last.end > 1440 && <p className="mt-3 text-xs text-amber-200">This runs past midnight. Start earlier or see fewer apartments.</p>}
+            {plan.length === 0 && (
+              <p className="mt-3 text-xs text-amber-200">
+                No step-free walk connects the chosen starting point to these apartments. Choose another starting point.
+              </p>
+            )}
+            {last && last.end > 1440 && <p className="mt-3 text-xs text-amber-200">This runs past midnight. Start earlier or see fewer apartments.</p>}
 
             <div className="mt-4 flex flex-wrap gap-2">
               <button

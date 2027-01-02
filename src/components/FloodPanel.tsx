@@ -1,49 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Waves } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { LIST_DETENTS, Sheet, SIDE_PANEL, type ListSheet } from './Sheet';
-import { findingText, FLOOD_LEVEL, FLOOD_STYLE, loadFlood, type FloodData, type FloodLevel, type FloodResult } from '../lib/flood';
+import { findingText, FLOOD_LEVEL, FLOOD_STYLE, type FloodLevel } from '../lib/flood';
+import { useFlood, type FloodResults } from '../lib/useFlood';
+import { FloodLine } from './FloodLine';
 
-export function useFlood() {
-  const [data, setData] = useState<FloodData | null>(null);
-  const [failed, setFailed] = useState(false);
-  const retry = useCallback(() => {
-    setFailed(false);
-    loadFlood().then(setData, () => setFailed(true));
-  }, []);
-  useEffect(retry, [retry]);
-  return { data, failed, retry };
-}
-
-/** undefined = still loading, null = outside the mapped area */
-export type FloodResults = Record<string, FloodResult | null>;
-
-export const FloodLine: React.FC<{ result: FloodResult | null | undefined; failed: boolean; onOpen: () => void }> = ({ result, failed, onOpen }) => (
-  <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-300">
-    <Waves className="mt-px h-3.5 w-3.5 shrink-0 text-blue-300" aria-hidden />
-    <span>
-      {result ? (
-        <>
-          <span className={`font-semibold ${FLOOD_LEVEL[result.level].style}`}>{FLOOD_LEVEL[result.level].label}.</span>{' '}
-          {result.findings.length > 0 && `${result.findings.map(findingText).join('; ')}. `}
-        </>
-      ) : (
-        <span className="text-slate-400">
-          {failed ? 'Flood maps did not load. ' : result === null ? 'Outside the flood maps loaded here. ' : 'Loading flood maps… '}
-        </span>
-      )}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpen();
-        }}
-        className="block font-semibold text-sky-300 hover:underline"
-      >
-        Show on map
-      </button>
-    </span>
-  </p>
-);
+export { FloodLine, useFlood, type FloodResults };
 
 const ORDER: FloodLevel[] = ['inside', 'close', 'clear'];
 
@@ -86,7 +48,7 @@ export const FloodPanel: React.FC<{
       desktopBodyClass="min-h-0 flex-1 overflow-y-auto"
     >
       {ready && (
-        <ul aria-label="Colour key" className="flex flex-wrap gap-x-3 gap-y-1 border-b border-slate-800 px-4 py-2 md:px-3 text-[11px] text-slate-300">
+        <ul aria-label="Colour key" className="flex flex-wrap gap-x-3 gap-y-1 border-b border-slate-800 px-4 py-2 md:px-3 text-xs text-slate-300">
           {Object.entries(FLOOD_STYLE).map(([kind, s]) => (
             <li key={kind} className="flex items-center gap-1.5">
               <span className={`w-3.5 rounded-sm ring-1 ring-white/70 ${kind === 'flow' ? 'h-1' : 'h-2.5'}`} style={{ backgroundColor: s.color }} aria-hidden />
@@ -110,7 +72,7 @@ export const FloodPanel: React.FC<{
             <li key={a.id}>
               <button
                 type="button"
-                aria-pressed={selectedId === a.id}
+                aria-current={selectedId === a.id ? 'true' : undefined}
                 onClick={() => onSelect(a.id)}
                 className={`w-full px-4 py-2 md:px-3 text-left hover:bg-slate-800/80 ${selectedId === a.id ? 'bg-sky-950' : ''}`}
               >

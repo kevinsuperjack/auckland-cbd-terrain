@@ -6,9 +6,9 @@ import { googleMapsUrl, walkMinutes, type PlaceResult } from '../lib/places';
 
 export const CARD =
   'absolute bottom-12 right-14 z-20 flex max-h-[calc(100%-11rem)] w-72 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-950/95 text-sm text-slate-100 shadow-xl';
-const PRIMARY = 'flex min-h-[36px] items-center rounded-lg bg-sky-600 px-3 text-xs font-semibold hover:bg-sky-500';
+const PRIMARY = 'flex min-h-9 items-center rounded-lg bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-500';
 const SECONDARY =
-  'flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-700 px-3 text-xs font-semibold hover:bg-slate-800';
+  'flex min-h-9 items-center gap-1 rounded-lg border border-slate-700 px-3 text-xs font-semibold hover:bg-slate-800';
 
 /** Details of one thing on the map: a small card on a computer, a swipe-away sheet on a phone */
 export const MapCard: React.FC<{

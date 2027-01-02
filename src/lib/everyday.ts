@@ -1,8 +1,7 @@
 import type { Destination, EffortGrade, RouteProfile, StreetSlopeGeoJSON } from '../types';
 import type { Childcare } from './childcare';
 import { computeImmediateStreetStats, computeStrollerEffortScore, getDirectionalProfile } from './gradient';
-import { routeOnNetwork, snapAddress, type StreetNetwork } from './network';
-import { withWalkDistances } from './places';
+import { cachedDistancesFrom, routeOnNetwork, snapAddress, walkDistanceTo, type Snap, type StreetNetwork } from './network';
 
 /**
  * The walks of an ordinary day as one loop: home, childcare, campus, childcare, supermarket, home.
@@ -78,11 +77,31 @@ export function reverseRoute(r: RouteProfile): RouteProfile {
 
 /** Several walks in a row as one route. */
 export function joinRoutes(routes: RouteProfile[], id: string): RouteProfile {
+  if (routes.length === 0) {
+    return {
+      apartmentId: '',
+      destinationId: id,
+      distanceM: 0,
+      durationSec: 0,
+      coordinates: [],
+      points: [],
+      outboundAscentM: 0,
+      outboundDescentM: 0,
+      returnAscentM: 0,
+      returnDescentM: 0,
+      peakGradePct: 0,
+      steepDistance6PctM: 0,
+      steepDistance10PctM: 0,
+      source: 'step-free',
+    };
+  }
   const sum = (f: (r: RouteProfile) => number) => routes.reduce((n, r) => n + f(r), 0);
   const points: RouteProfile['points'] = [];
+  const coordinates: [number, number][] = [];
   let walked = 0;
   for (const r of routes) {
     for (const p of points.length > 0 ? r.points.slice(1) : r.points) points.push({ ...p, distanceM: walked + p.distanceM });
+    for (const c of coordinates.length > 0 ? r.coordinates.slice(1) : r.coordinates) coordinates.push(c);
     walked += r.distanceM;
   }
   return {
@@ -90,13 +109,13 @@ export function joinRoutes(routes: RouteProfile[], id: string): RouteProfile {
     destinationId: id,
     distanceM: walked,
     durationSec: sum((r) => r.durationSec),
-    coordinates: routes.flatMap((r) => r.coordinates),
+    coordinates,
     points,
     outboundAscentM: sum((r) => r.outboundAscentM),
     outboundDescentM: sum((r) => r.outboundDescentM),
     returnAscentM: sum((r) => r.returnAscentM),
     returnDescentM: sum((r) => r.returnDescentM),
-    peakGradePct: Math.max(...routes.map((r) => r.peakGradePct)),
+    peakGradePct: Math.max(0, ...routes.map((r) => r.peakGradePct)),
     steepDistance6PctM: sum((r) => r.steepDistance6PctM),
     steepDistance10PctM: sum((r) => r.steepDistance10PctM),
     source: 'step-free',
@@ -150,13 +169,22 @@ export function everydayPlanner(
   const wantsShop = settings.shop !== 'none';
   if ((wantsCentre && centreOptions.length === 0) || (wantsShop && shopOptions.length === 0)) return () => null;
 
-  const targets = [...centreOptions, ...shopOptions, campus].map((t) => ({ id: t.id, lng: t.lng, lat: t.lat }));
-  const distancesFrom = (at: { lng: number; lat: number; address?: string }) =>
-    new Map(withWalkDistances(targets, net, snapAddress(net, at)).map((t) => [t.id, t.walkM ?? Infinity]));
-  const heights = new Map([...centreOptions, ...shopOptions, campus].map((t) => [t.id, snapAddress(net, t)?.elevationM ?? 0]));
+  const allStops = [...centreOptions, ...shopOptions, campus];
+  const snaps = new Map<string, Snap | null>(allStops.map((t) => [t.id, snapAddress(net, t)]));
+  const distTables = new Map<string, Float64Array>();
+  for (const t of allStops) {
+    const s = snaps.get(t.id);
+    if (s) distTables.set(t.id, cachedDistancesFrom(net, s));
+  }
+  const distanceBetweenSnaps = (targetId: string, otherSnap: Snap | null): number => {
+    const tSnap = snaps.get(targetId);
+    const table = distTables.get(targetId);
+    if (!tSnap || !table || !otherSnap) return Infinity;
+    const d = walkDistanceTo(net, table, tSnap, otherSnap);
+    return Number.isFinite(d) ? d + tSnap.offsetM + otherSnap.offsetM : Infinity;
+  };
+  const heights = new Map(allStops.map((t) => [t.id, snaps.get(t.id)?.elevationM ?? 0]));
   const height = (id: string) => heights.get(id)!;
-  const fromCampus = distancesFrom(campus);
-  const fromShop = shopOptions.map(distancesFrom);
 
   // The same home gives the same object, so an open route is not redrawn for nothing
   const known = new Map<string, EverydayPlan | null>();
@@ -168,46 +196,59 @@ export function everydayPlanner(
   };
 
   const work = (home: Home): EverydayPlan | null => {
-    const fromHome = distancesFrom(home);
-    const homeHeight = snapAddress(net, home)?.elevationM ?? 0;
+    const homeSnap = snapAddress(net, home);
+    if (!homeSnap) return null;
+    const homeHeight = homeSnap.elevationM;
     const options: { cost: number; centre: Childcare | null; shop: Destination | null }[] = [];
     // Distance plus the climb between the ends of each walk: enough to rule out most combinations quickly
     const cost = (walks: [metres: number, from: number, to: number][]) =>
       walks.reduce((n, [m, from, to]) => n + m + Math.max(0, to - from) * CLIMB_AS_M, 0);
     for (const centre of wantsCentre ? centreOptions : [null]) {
       const last = centre?.id ?? campus.id;
+      const lastSnap = snaps.get(last) ?? null;
       const h = height(last);
       const morning: [number, number, number][] = centre
         ? [
-            [fromHome.get(centre.id)!, homeHeight, h],
-            [fromCampus.get(centre.id)!, h, height(campus.id)],
-            [fromCampus.get(centre.id)!, height(campus.id), h],
+            [distanceBetweenSnaps(centre.id, homeSnap), homeHeight, h],
+            [distanceBetweenSnaps(campus.id, lastSnap), h, height(campus.id)],
+            [distanceBetweenSnaps(campus.id, lastSnap), height(campus.id), h],
           ]
-        : [[fromHome.get(campus.id)!, homeHeight, h]];
-      if (!wantsShop) options.push({ cost: cost([...morning, [fromHome.get(last)!, h, homeHeight]]), centre, shop: null });
-      shopOptions.forEach((shop, i) => {
+        : [[distanceBetweenSnaps(campus.id, homeSnap), homeHeight, h]];
+      if (!wantsShop) options.push({ cost: cost([...morning, [distanceBetweenSnaps(last, homeSnap), h, homeHeight]]), centre, shop: null });
+      shopOptions.forEach((shop) => {
         const s = height(shop.id);
-        options.push({ cost: cost([...morning, [fromShop[i].get(last)!, h, s], [fromHome.get(shop.id)!, s, homeHeight]]), centre, shop });
+        options.push({
+          cost: cost([
+            ...morning,
+            [distanceBetweenSnaps(shop.id, lastSnap), h, s],
+            [distanceBetweenSnaps(shop.id, homeSnap), s, homeHeight],
+          ]),
+          centre,
+          shop,
+        });
       });
     }
+    const candidates = options.filter((x) => x.cost < Infinity).sort((x, y) => x.cost - y.cost).slice(0, SHORTLIST);
+    if (candidates.length === 0) return null;
+    const nearbyP90Pct = computeImmediateStreetStats(home.lng, home.lat, slopes, 150).p90Pct;
     const own = new Map<string, RouteProfile | null>();
     const out = (to: Childcare | Destination) => {
       if (!own.has(to.id)) own.set(to.id, routeOnNetwork(net, home, to));
       return own.get(to.id)!;
     };
     let best: EverydayPlan | null = null;
-    for (const o of options.filter((x) => x.cost < Infinity).sort((x, y) => x.cost - y.cost).slice(0, SHORTLIST)) {
-      const plan = build(home, o.centre, o.shop, out);
+    for (const o of candidates) {
+      const plan = build(o.centre, o.shop, out, nearbyP90Pct);
       if (plan && (!best || plan.score > best.score)) best = plan;
     }
     return best;
   };
 
   const build = (
-    home: Home,
     centre: Childcare | null,
     shop: Destination | null,
     out: (to: Childcare | Destination) => RouteProfile | null,
+    nearbyP90Pct: number,
   ): EverydayPlan | null => {
     const legs: { from: string; to: string; route: RouteProfile | null }[] = [];
     const add = (from: string, to: string, route: RouteProfile | null) => legs.push({ from, to, route });
@@ -232,7 +273,7 @@ export function everydayPlanner(
     const route = joinRoutes(done.map((l) => l.route), 'everyday');
     const stop = (s: Childcare | Destination): Stop => ({ name: 'shortName' in s ? s.shortName : s.name, lng: s.lng, lat: s.lat });
     return {
-      ...scoreEveryday(route, computeImmediateStreetStats(home.lng, home.lat, slopes, 150).p90Pct),
+      ...scoreEveryday(route, nearbyP90Pct),
       legs: done,
       stops: [...(centre ? [stop(centre)] : []), stop(campus), ...(shop ? [stop(shop)] : [])],
       route,

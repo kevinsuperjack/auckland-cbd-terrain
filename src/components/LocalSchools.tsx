@@ -8,14 +8,16 @@ export interface SchoolState {
   retry: () => void;
 }
 
-export function useSchools(): SchoolState {
+export function useSchools(enabled = true): SchoolState {
   const [data, setData] = useState<SchoolData | null>(null);
   const [failed, setFailed] = useState(false);
   const retry = useCallback(() => {
     setFailed(false);
     loadSchools().then(setData, () => setFailed(true));
   }, []);
-  useEffect(retry, [retry]);
+  useEffect(() => {
+    if (enabled && !data) retry();
+  }, [enabled, data, retry]);
   return { data, failed, retry };
 }
 
@@ -29,10 +31,11 @@ const TABS: { id: SchoolLevel | 'all'; label: string }[] = [
 const distance = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
 const day = (t: number) => new Date(t).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export const LocalSchools: React.FC<{ apartment: { name: string; lng: number; lat: number }; state: SchoolState }> = ({
-  apartment,
-  state,
-}) => {
+export const LocalSchools: React.FC<{
+  apartment: { name: string; lng: number; lat: number };
+  state: SchoolState;
+  onOpen?: () => void;
+}> = ({ apartment, state, onOpen }) => {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<SchoolLevel | 'all'>('all');
   const [showAll, setShowAll] = useState(false);
@@ -53,14 +56,17 @@ export const LocalSchools: React.FC<{ apartment: { name: string; lng: number; la
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`Local schools for ${apartment.name}`}
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[28px] w-full items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white"
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          if (next) onOpen?.();
+        }}
+        className="flex min-h-10 w-full items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white"
       >
         <GraduationCap className="h-4 w-4 text-emerald-300" aria-hidden />
         Local schools
         <span className="font-normal text-slate-400">
-          {data ? `${inZone} in zone` : failed ? 'not loaded' : 'loading…'}
+          {data ? `${inZone} in zone` : failed ? 'not loaded' : open ? 'loading…' : 'check zones'}
         </span>
         <Chevron className="ml-auto h-4 w-4 text-slate-400" aria-hidden />
       </button>
@@ -76,14 +82,15 @@ export const LocalSchools: React.FC<{ apartment: { name: string; lng: number; la
 
       {open && data && (
         <>
-          <div role="group" aria-label="School level" className="mt-1 flex flex-wrap gap-1">
+          <div role="tablist" aria-label="School level" className="mt-1 flex flex-wrap gap-1">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                aria-pressed={tab === t.id}
+                role="tab"
+                aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`rounded-md px-2 py-1 font-medium ${
+                className={`min-h-8 rounded-md px-2.5 py-1 font-medium ${
                   tab === t.id ? 'bg-sky-500 font-semibold text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                 }`}
               >
@@ -125,8 +132,8 @@ const SchoolRow: React.FC<{ school: LocalSchool }> = ({ school: s }) => (
   <li className="flex items-start justify-between gap-2 py-2">
     <div className="min-w-0">
       {s.zone === 'in' && (
-        <span className="mb-0.5 inline-block rounded bg-emerald-500 px-1.5 py-0.5 font-bold text-slate-950">
-          IN ZONE{s.zoneFrom ? ` from ${day(s.zoneFrom)}` : ''}
+        <span className={`mb-0.5 inline-block rounded px-1.5 py-0.5 font-bold text-slate-950 ${s.zoneUntil ? 'bg-amber-300' : 'bg-emerald-500'}`}>
+          IN ZONE{s.zoneFrom ? ` from ${day(s.zoneFrom)}` : s.zoneUntil ? ` until ${day(s.zoneUntil)}` : ''}
         </span>
       )}
       {s.zone === 'edge' && (

@@ -337,6 +337,55 @@ function percentile90(sortedAsc: number[]): number {
   return sortedAsc[idx];
 }
 
+interface IndexedSlopeSegment {
+  startLng: number;
+  startLat: number;
+  endLng: number;
+  endLat: number;
+  midLng: number;
+  midLat: number;
+  slopePct: number;
+}
+
+const GRID_CELL_DEG = 0.002; // ~220 m lat / ~178 m lng
+const slopeGridCache = new WeakMap<StreetSlopeGeoJSON, Map<string, IndexedSlopeSegment[]>>();
+
+function getSlopeGrid(slopes: StreetSlopeGeoJSON): Map<string, IndexedSlopeSegment[]> {
+  let grid = slopeGridCache.get(slopes);
+  if (grid) return grid;
+  grid = new Map();
+  const addCell = (lng: number, lat: number, seg: IndexedSlopeSegment) => {
+    const key = `${Math.floor(lng / GRID_CELL_DEG)},${Math.floor(lat / GRID_CELL_DEG)}`;
+    let bucket = grid!.get(key);
+    if (!bucket) {
+      bucket = [];
+      grid!.set(key, bucket);
+    }
+    if (bucket[bucket.length - 1] !== seg) bucket.push(seg);
+  };
+  for (const feature of slopes.features) {
+    const coords = feature.geometry?.coordinates;
+    if (!coords || coords.length === 0) continue;
+    if (feature.properties?.steps || feature.properties?.suspect) continue;
+    const start = coords[0];
+    const end = coords[coords.length - 1];
+    const seg: IndexedSlopeSegment = {
+      startLng: start[0],
+      startLat: start[1],
+      endLng: end[0],
+      endLat: end[1],
+      midLng: (start[0] + end[0]) / 2,
+      midLat: (start[1] + end[1]) / 2,
+      slopePct: Math.abs(Number(feature.properties?.slopePct) || 0),
+    };
+    addCell(seg.startLng, seg.startLat, seg);
+    addCell(seg.endLng, seg.endLat, seg);
+    addCell(seg.midLng, seg.midLat, seg);
+  }
+  slopeGridCache.set(slopes, grid);
+  return grid;
+}
+
 /**
  * Computes max and 90th-percentile slope % across CBD street segments within radiusM of (lng, lat).
  */
@@ -347,30 +396,29 @@ export function computeImmediateStreetStats(
   radiusM = 150,
 ): { maxPct: number; p90Pct: number; segmentCount: number } {
   const matchedSlopes: number[] = [];
-  // Cheap test first: most streets are nowhere near. A degree here is about 111 km north and 89 km east,
-  // so these divisors never rule out a point that is within the radius.
   const maxLat = radiusM / 110_000;
   const maxLng = radiusM / 85_000;
-  const far = (p: number[]) => Math.abs(p[1] - lat) > maxLat || Math.abs(p[0] - lng) > maxLng;
+  const minCx = Math.floor((lng - maxLng) / GRID_CELL_DEG);
+  const maxCx = Math.floor((lng + maxLng) / GRID_CELL_DEG);
+  const minCy = Math.floor((lat - maxLat) / GRID_CELL_DEG);
+  const maxCy = Math.floor((lat + maxLat) / GRID_CELL_DEG);
+  const grid = getSlopeGrid(slopes);
+  const seen = new Set<IndexedSlopeSegment>();
 
-  for (const feature of slopes.features) {
-    const coords = feature.geometry?.coordinates;
-    if (!coords || coords.length === 0) continue;
-    // Stairs are avoided and wall artefacts are not slopes, so neither affects a stroller grade
-    if (feature.properties?.steps || feature.properties?.suspect) continue;
-
-    const start = coords[0];
-    const end = coords[coords.length - 1];
-    const mid: [number, number] = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
-    if (far(start) && far(end) && far(mid)) continue;
-
-    const dStart = haversineDistanceM(lng, lat, start[0], start[1]);
-    const dEnd = haversineDistanceM(lng, lat, end[0], end[1]);
-    const dMid = haversineDistanceM(lng, lat, mid[0], mid[1]);
-
-    if (Math.min(dStart, dEnd, dMid) <= radiusM) {
-      const slopePct = Math.abs(Number(feature.properties?.slopePct) || 0);
-      matchedSlopes.push(slopePct);
+  for (let cx = minCx; cx <= maxCx; cx++) {
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      const bucket = grid.get(`${cx},${cy}`);
+      if (!bucket) continue;
+      for (const seg of bucket) {
+        if (seen.has(seg)) continue;
+        seen.add(seg);
+        const dStart = haversineDistanceM(lng, lat, seg.startLng, seg.startLat);
+        const dEnd = haversineDistanceM(lng, lat, seg.endLng, seg.endLat);
+        const dMid = haversineDistanceM(lng, lat, seg.midLng, seg.midLat);
+        if (Math.min(dStart, dEnd, dMid) <= radiusM) {
+          matchedSlopes.push(seg.slopePct);
+        }
+      }
     }
   }
 
@@ -384,6 +432,25 @@ export function computeImmediateStreetStats(
     p90Pct: percentile90(matchedSlopes),
     segmentCount: matchedSlopes.length,
   };
+}
+
+/**
+ * Computes the maximum absolute slope % encountered within the first `windowM` metres of a directional walk.
+ */
+export function computeFirstDistanceMaxSlope(points: ElevationPoint[], windowM = 150): number {
+  if (points.length < 2) return 0;
+  let maxSlope = 0;
+  let foundInWindow = false;
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].distanceM > windowM && foundInWindow) break;
+    const segSlope = Number.isFinite(points[i].slopePct)
+      ? points[i].slopePct
+      : Math.abs(points[i].gradePct);
+    maxSlope = Math.max(maxSlope, segSlope);
+    foundInWindow = true;
+    if (points[i].distanceM >= windowM) break;
+  }
+  return maxSlope;
 }
 
 /**

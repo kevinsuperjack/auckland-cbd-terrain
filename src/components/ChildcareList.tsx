@@ -34,9 +34,8 @@ export const ChildcareList: React.FC<{
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`Childcare near ${apartmentName}`}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[28px] w-full items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white"
+        className="flex min-h-10 w-full items-center gap-1.5 text-left font-semibold text-slate-200 hover:text-white"
       >
         <Baby className="h-4 w-4 text-fuchsia-300" aria-hidden />
         Childcare
@@ -56,7 +55,7 @@ export const ChildcareList: React.FC<{
       )}
       {open && centres && (
         <>
-          <label className="mt-1 flex min-h-[28px] w-fit items-center gap-2 text-slate-200">
+          <label className="mt-1 flex min-h-10 w-fit items-center gap-2 text-slate-200">
             <input type="checkbox" checked={under2} onChange={(e) => setUnder2(e.target.checked)} className="h-4 w-4 accent-fuchsia-500" />
             Takes children under 2
           </label>
@@ -78,11 +77,11 @@ export const ChildcareList: React.FC<{
                   </span>
                 </div>
                 <div className="mt-1 flex gap-4">
-                  <button type="button" onClick={() => onRoute(c)} className="min-h-[28px] font-semibold text-sky-300 hover:text-sky-200">
+                  <button type="button" onClick={() => onRoute(c)} className="min-h-9 font-semibold text-sky-300 hover:text-sky-200">
                     Show walking route
                   </button>
                   {c.phone && (
-                    <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="flex min-h-[28px] items-center font-semibold text-sky-300 hover:text-sky-200">
+                    <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="flex min-h-9 items-center font-semibold text-sky-300 hover:text-sky-200">
                       {c.phone}
                     </a>
                   )}

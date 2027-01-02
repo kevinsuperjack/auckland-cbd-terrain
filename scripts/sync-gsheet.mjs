@@ -40,19 +40,16 @@ function sanitizePublicFeaturesNotes(rawNotes) {
   const text = String(rawNotes ?? '').trim();
   if (!text) return '';
 
-  const cap = Number(SETTINGS.weeklyCapNzd) || '\\d+';
-  const PRIVATE_CLAUSE_RE = new RegExp(
-    `\\$\\s*${cap}|\\b(?:over|within)\\s+(?:nz\\$?\\s*${cap}/wk\\s+)?cap\\b|\\b(?:within|over)\\s+budget\\b|\\bnegotiate\\b|\\bdiscount\\b`,
-    'i'
-  );
+  const PRIVATE_CLAUSE_RE =
+    /(?:\$|nzd\s*|php\s*|₱)\s*\d|\b(?:over|within)\s+(?:nz\$?\s*\d+(?:\/wk)?\s+)?cap\b|\b(?:within|over)\s+budget\b|\bnegotiate\b|\bdiscount\b/i;
 
   const clauses = text
-    .split(/\s*;\s*/)
+    .split(/\s*[;.]\s*/)
     .map((clause) =>
       clause
-        .replace(/\s*\bwithin\s+budget\b\.?$/i, '')
+        .replace(/[,;:\s]*\bwithin\s+budget\b\.?$/i, '')
         .trim()
-        .replace(/[.]+$/, '')
+        .replace(/[,;.]+$/, '')
     )
     .filter((clause) => clause.length > 0 && !PRIVATE_CLAUSE_RE.test(clause));
 
@@ -171,7 +168,12 @@ function parseApartmentRows(rows) {
   if (headerIdx === -1) {
     throw new Error('Header row "Building / Complex" not found in sheet.');
   }
+  const headerRow = rows[headerIdx].map((c) => String(c ?? '').trim().toLowerCase());
+  if (!headerRow[1]?.includes('address') || !headerRow[4]?.includes('weekly')) {
+    throw new Error('Unexpected Google Sheet column order in header row.');
+  }
 
+  const usedIds = new Set();
   const apartments = [];
   for (let i = headerIdx + 1; i < rows.length; i += 1) {
     const row = rows[i];
@@ -207,8 +209,15 @@ function parseApartmentRows(rows) {
     const applicationStatus = String(row[13] ?? '').trim();
     const privateNotes = String(row[14] ?? '').trim();
 
-    const id = slugifyApartmentName(name);
-    if (!id) continue;
+    const baseId = slugifyApartmentName(name);
+    if (!baseId) continue;
+    let id = baseId;
+    let suffix = 2;
+    while (usedIds.has(id)) {
+      id = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(id);
 
     apartments.push({
       id,
@@ -319,6 +328,7 @@ async function geocodeAucklandAddress(address) {
     )}&viewbox=${NOMINATIM_VIEWBOX}&bounded=1&countrycodes=nz&limit=5`;
 
     const res = await fetch(url, {
+      signal: AbortSignal.timeout(15_000),
       headers: {
         'User-Agent': USER_AGENT,
         Accept: 'application/json',
@@ -377,7 +387,7 @@ async function main() {
       rawOutput = execFileSync(
         gsheetsBin,
         ['readonly', 'read-all', SPREADSHEET_ID, '--json'],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024, timeout: 30_000 }
       );
     } catch (err) {
       const stderr = err?.stderr ? String(err.stderr).trim() : '';
@@ -444,7 +454,9 @@ async function main() {
   }
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
-  fs.writeFileSync(OUTPUT_PATH, JSON.stringify(apartments, null, 2) + '\n');
+  const tmpPath = `${OUTPUT_PATH}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(apartments, null, 2) + '\n');
+  fs.renameSync(tmpPath, OUTPUT_PATH);
   console.log(
     `[sync-gsheet] Wrote ${apartments.length} apartments to ${path.relative(
       PROJECT_ROOT,

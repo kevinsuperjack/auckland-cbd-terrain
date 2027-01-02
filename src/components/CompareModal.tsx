@@ -115,7 +115,9 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   );
   const [sortCol, setSortCol] = useState<CompareColumn>('effort');
   const [sortAsc, setSortAsc] = useState(false);
+  const [rowLimit, setRowLimit] = useState<number>(60);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!columns.some((c) => c.id === sortCol)) {
@@ -195,33 +197,43 @@ export const CompareModal: React.FC<CompareModalProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (open) setRowLimit(60);
+  }, [open, apartments.length]);
+
   const renderSortIcon = (col: CompareColumn) => {
     if (sortCol !== col) return null;
     return sortAsc ? (
-      <ArrowUp className="inline h-3 w-3 text-sky-400" />
+      <ArrowUp className="inline h-3 w-3 text-sky-400" aria-hidden />
     ) : (
-      <ArrowDown className="inline h-3 w-3 text-sky-400" />
+      <ArrowDown className="inline h-3 w-3 text-sky-400" aria-hidden />
     );
   };
 
   return (
     <div
-      className="compare-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-3 backdrop-blur-sm md:items-center md:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Apartment Terrain & Effort Comparison"
-      onClick={onClose}
+      className="compare-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:items-center md:p-4"
+      onPointerDown={(e) => {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (backdropDownRef.current && e.target === e.currentTarget) onClose();
+        backdropDownRef.current = false;
+      }}
     >
       <div
         ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="compare-modal-title"
         tabIndex={-1}
         className="compare-modal-sheet outline-none flex h-full w-full max-w-7xl flex-col overflow-hidden rounded-t-[20px] border md:h-auto md:max-h-[90vh] md:rounded-2xl border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 py-2 pl-4 pr-2 md:px-5 md:py-4">
-          <div>
-            <h2 className="text-base font-bold text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 py-2.5 pl-4 pr-2 md:px-5 md:py-4">
+          <div className="min-w-0">
+            <h2 id="compare-modal-title" className="text-base font-bold text-white">
               Compare {apartments.length} {buildings ? 'buildings' : 'apartments'}
             </h2>
             <p className="text-xs text-slate-400">
@@ -229,23 +241,23 @@ export const CompareModal: React.FC<CompareModalProps> = ({
             </p>
           </div>
 
-          <div className="no-print flex shrink-0 items-center gap-2">
+          <div className="no-print flex shrink-0 items-center gap-1.5 md:gap-2">
             <button
               type="button"
               onClick={onExportCsv}
-              className="hidden items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:flex"
+              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:px-3"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" />
-              Export CSV
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+              <span>CSV</span>
             </button>
 
             <button
               type="button"
               onClick={onExportJson}
-              className="hidden items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:flex"
+              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:px-3"
             >
-              <Download className="h-3.5 w-3.5 text-sky-400" />
-              Export JSON
+              <Download className="h-3.5 w-3.5 text-sky-400" aria-hidden />
+              <span>JSON</span>
             </button>
 
             <button
@@ -253,17 +265,18 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               onClick={() => window.print()}
               className="hidden items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-slate-700 md:flex"
             >
-              <Printer className="h-3.5 w-3.5 text-amber-300" />
+              <Printer className="h-3.5 w-3.5 text-amber-300" aria-hidden />
               Print
             </button>
 
             <button
               type="button"
+              data-round-btn
               onClick={onClose}
               aria-label="Close comparison modal"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-800 text-slate-200 transition hover:bg-slate-700 hover:text-white md:h-9 md:w-9"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-800 text-slate-200 transition hover:bg-slate-700 hover:text-white md:h-9 md:w-9"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden />
             </button>
           </div>
         </div>
@@ -277,7 +290,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                   <th
                     key={c.id}
                     scope="col"
-                    aria-sort={sortCol === c.id ? (sortAsc ? 'ascending' : 'descending') : undefined}
+                    aria-sort={sortCol === c.id ? (sortAsc ? 'ascending' : 'descending') : 'none'}
                     className={`border-b border-slate-800 px-1 py-1 ${i === 0 ? 'sticky left-0 z-10 bg-slate-950' : ''}`}
                   >
                     <button
@@ -292,7 +305,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
-              {sortedApartments.map((apt) => {
+              {sortedApartments.map((apt, rowIdx) => {
                 const effort = effortByApartmentId[apt.id];
                 const peakGrade = campusPeakByApartmentId[apt.id];
                 const nearestSuper = effort?.nearestSupermarketId
@@ -316,16 +329,24 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                     }}
                     className={`cursor-pointer transition hover:bg-slate-800/70 ${
                       isSelected ? 'bg-sky-950/40' : ''
-                    }`}
+                    } ${rowIdx >= rowLimit ? 'hidden print:table-row' : ''}`}
                   >
-                    <td className={`sticky left-0 min-w-[8.5rem] max-w-[10rem] px-4 py-3 md:max-w-none ${isSelected ? 'bg-sky-950' : 'bg-slate-900'}`}>
-                      <button type="button" className="text-left font-semibold text-white hover:underline">
+                    <th scope="row" className={`sticky left-0 min-w-[8.5rem] max-w-[10rem] px-4 py-3 text-left font-normal md:max-w-none ${isSelected ? 'bg-sky-950' : 'bg-slate-900'}`}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectApartment(apt.id);
+                          onClose();
+                        }}
+                        className="text-left font-semibold text-white hover:underline"
+                      >
                         {apt.name}
                       </button>
                       <div className="text-xs text-slate-400">
                         {apt.address} · {apt.layout}
                       </div>
-                    </td>
+                    </th>
 
                     <td className="px-3 py-3">
                       <span
@@ -427,6 +448,17 @@ export const CompareModal: React.FC<CompareModalProps> = ({
               })}
             </tbody>
           </table>
+          {sortedApartments.length > rowLimit && (
+            <div className="no-print border-t border-slate-800 p-3 text-center">
+              <button
+                type="button"
+                onClick={() => setRowLimit((n) => n + 60)}
+                className="min-h-9 rounded-lg border border-slate-700 bg-slate-800 px-4 py-1.5 text-xs font-semibold text-sky-300 hover:bg-slate-700"
+              >
+                Show more ({sortedApartments.length - rowLimit} remaining)
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

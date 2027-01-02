@@ -101,7 +101,17 @@ export function buildNetwork(data: StreetNetworkData): StreetNetwork {
   return { data, lengths, offsets, targets, edgeIds, routable };
 }
 
-const STREET_TYPES: Record<string, string> = { st: 'street', rd: 'road', ave: 'avenue', ln: 'lane', pl: 'place' };
+const STREET_TYPES: Record<string, string> = {
+  st: 'street',
+  rd: 'road',
+  ave: 'avenue',
+  ln: 'lane',
+  pl: 'place',
+  cres: 'crescent',
+  tce: 'terrace',
+  dr: 'drive',
+  esp: 'esplanade',
+};
 
 /** "53 Cook St / 15 Union Street" -> ["cook street", "union street"] */
 export function streetNamesIn(address: string): string[] {
@@ -109,7 +119,7 @@ export function streetNamesIn(address: string): string[] {
     m[1]
       .trim()
       .toLowerCase()
-      .replace(/\b(st|rd|ave|ln|pl)\b\.?/g, (t) => STREET_TYPES[t.replace('.', '')]),
+      .replace(/\b(st|rd|ave|ln|pl|cres|tce|dr|esp)\b\.?/g, (t) => STREET_TYPES[t.replace('.', '')]),
   );
 }
 
@@ -200,6 +210,28 @@ export function walkDistanceTo(net: StreetNetwork, dist: Float64Array, from: Sna
   const len = net.lengths[to.edge];
   const direct = from.edge === to.edge ? len * Math.abs(from.t - to.t) : Infinity;
   return Math.min(direct, dist[a] + len * to.t, dist[b] + len * (1 - to.t));
+}
+
+const distanceTableCache = new WeakMap<StreetNetwork, Map<string, Float64Array>>();
+
+/** Memoized walkDistancesFrom for shared destinations (supermarkets, childcare centres, campuses). */
+export function cachedDistancesFrom(net: StreetNetwork, from: Snap): Float64Array {
+  let bySnap = distanceTableCache.get(net);
+  if (!bySnap) {
+    bySnap = new Map();
+    distanceTableCache.set(net, bySnap);
+  }
+  const key = `${from.edge}:${from.t.toFixed(4)}`;
+  let dist = bySnap.get(key);
+  if (!dist) {
+    if (bySnap.size >= 160) {
+      const oldest = bySnap.keys().next().value;
+      if (oldest !== undefined) bySnap.delete(oldest);
+    }
+    dist = walkDistancesFrom(net, from);
+    bySnap.set(key, dist);
+  }
+  return dist;
 }
 
 function createHeap() {

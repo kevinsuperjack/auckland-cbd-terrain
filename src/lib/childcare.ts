@@ -1,5 +1,5 @@
-import { snapAddress, type StreetNetwork } from './network';
-import { withWalkDistances, type Place } from './places';
+import { cachedDistancesFrom, snapAddress, walkDistanceTo, type Snap, type StreetNetwork } from './network';
+import type { Place } from './places';
 
 type ChildcareRow = [number, string, string, string, string, string, number, number, number, number, number | null, number | null, boolean];
 
@@ -45,16 +45,40 @@ export function loadChildcare(): Promise<Childcare[]> {
   return pending;
 }
 
-/** Centres that can be reached without steps, nearest first. */
+const centreSnapCache = new WeakMap<StreetNetwork, Map<string, Snap | null>>();
+
+function getCentreSnap(net: StreetNetwork, c: Childcare): Snap | null {
+  let byId = centreSnapCache.get(net);
+  if (!byId) {
+    byId = new Map();
+    centreSnapCache.set(net, byId);
+  }
+  const key = `${c.id}@${c.lng},${c.lat}`;
+  if (!byId.has(key)) {
+    byId.set(key, snapAddress(net, c));
+  }
+  return byId.get(key) ?? null;
+}
+
+/** Centres that can be reached without steps, nearest first. Uses reverse-Dijkstra cached per centre. */
 export function childcareNear(
   all: Childcare[],
   net: StreetNetwork | null,
   from: { lng: number; lat: number; address?: string },
 ): ChildcareNear[] {
   if (!net) return [];
-  return withWalkDistances(all, net, snapAddress(net, from))
-    .filter((c): c is ChildcareNear => c.walkM !== null)
-    .sort((a, b) => a.walkM - b.walkM);
+  const homeSnap = snapAddress(net, from);
+  if (!homeSnap) return [];
+  const out: ChildcareNear[] = [];
+  for (const c of all) {
+    const cSnap = getCentreSnap(net, c);
+    if (!cSnap) continue;
+    const dist = walkDistanceTo(net, cachedDistancesFrom(net, cSnap), cSnap, homeSnap);
+    if (Number.isFinite(dist)) {
+      out.push({ ...c, walkM: dist + homeSnap.offsetM + cSnap.offsetM });
+    }
+  }
+  return out.sort((a, b) => a.walkM - b.walkM);
 }
 
 export function licenceText(c: Childcare): string {

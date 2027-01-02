@@ -50,7 +50,7 @@ export const BikePanel: React.FC<{
             <li key={l.name}>
               <button
                 type="button"
-                aria-pressed={selected === l.name}
+                aria-current={selected === l.name ? 'true' : undefined}
                 onClick={() => onSelect(l.name)}
                 className={`flex w-full items-start justify-between gap-3 px-4 py-2 md:px-3 text-left hover:bg-slate-800/80 ${selected === l.name ? 'bg-teal-950' : ''}`}
               >
