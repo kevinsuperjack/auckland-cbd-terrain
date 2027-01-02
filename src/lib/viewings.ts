@@ -28,11 +28,22 @@ export const CHECKS = [
 ] as const;
 export type CheckId = (typeof CHECKS)[number]['id'];
 
+export const RED_FLAGS = [
+  { id: 'lobby-steps', label: 'Lobby steps' },
+  { id: 'tiny-lift', label: 'Tiny lift' },
+  { id: 'damp-smell', label: 'Damp / musty' },
+  { id: 'no-stroller-space', label: 'No stroller space' },
+  { id: 'street-noise', label: 'Street noise' },
+  { id: 'dark-south', label: 'Dark / south-facing' },
+] as const;
+export type RedFlagId = (typeof RED_FLAGS)[number]['id'];
+
 export interface Viewing {
   status: ViewingStatus;
   /** Local date and time as typed, e.g. 2027-01-08T14:30 */
   viewingAt: string;
   ratings: Partial<Record<CheckId, Rating>>;
+  redFlags: RedFlagId[];
   healthyHomes: boolean;
   notes: string;
   photoIds: string[];
@@ -41,7 +52,7 @@ export interface Viewing {
 export type Viewings = Record<string, Viewing>;
 
 export const EMPTY_VIEWING: Viewing = {
-  status: 'none', viewingAt: '', ratings: {}, healthyHomes: false, notes: '', photoIds: [], updatedAt: 0,
+  status: 'none', viewingAt: '', ratings: {}, redFlags: [], healthyHomes: false, notes: '', photoIds: [], updatedAt: 0,
 };
 
 const VALID_VIEWING_AT = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$/;
@@ -62,10 +73,15 @@ export function cleanViewings(raw: unknown): Viewings {
     }
     const rawAt = typeof v.viewingAt === 'string' ? v.viewingAt.slice(0, 16) : '';
     const validAt = VALID_VIEWING_AT.test(rawAt) && !Number.isNaN(Date.parse(rawAt)) ? rawAt : '';
+    const validFlags = new Set<string>(RED_FLAGS.map((f) => f.id));
+    const redFlags = Array.isArray(v.redFlags)
+      ? [...new Set(v.redFlags.filter((f): f is RedFlagId => typeof f === 'string' && validFlags.has(f)))]
+      : [];
     out[id] = {
       status: STATUSES.find((s) => s.id === v.status)?.id ?? 'none',
       viewingAt: validAt,
       ratings,
+      redFlags,
       healthyHomes: v.healthyHomes === true,
       notes: typeof v.notes === 'string' ? v.notes.slice(0, 20_000) : '',
       photoIds: Array.isArray(v.photoIds)
@@ -77,13 +93,18 @@ export function cleanViewings(raw: unknown): Viewings {
   return out;
 }
 
-/** For each apartment the newer record wins; photos from both are kept. */
+/** For each apartment the newer record wins; photos and red flags from both are kept. */
 export function mergeViewings(mine: Viewings, theirs: Viewings): Viewings {
   const out = { ...mine };
   for (const [id, b] of Object.entries(theirs)) {
     const a = mine[id];
     if (!a) out[id] = b;
-    else out[id] = { ...(b.updatedAt > a.updatedAt ? b : a), photoIds: [...new Set([...a.photoIds, ...b.photoIds])] };
+    else {
+      out[id] = {
+        ...(b.updatedAt > a.updatedAt ? b : a),
+        photoIds: [...new Set([...a.photoIds, ...b.photoIds])],
+      };
+    }
   }
   return out;
 }
@@ -95,7 +116,14 @@ export function countRatings(v: Viewing): Record<Rating, number> & { answered: n
 }
 
 export const isStarted = (v: Viewing | undefined): v is Viewing =>
-  !!v && (v.status !== 'none' || !!v.viewingAt || !!v.notes || v.healthyHomes || v.photoIds.length > 0 || Object.keys(v.ratings).length > 0);
+  !!v &&
+  (v.status !== 'none' ||
+    !!v.viewingAt ||
+    !!v.notes ||
+    v.healthyHomes ||
+    v.redFlags.length > 0 ||
+    v.photoIds.length > 0 ||
+    Object.keys(v.ratings).length > 0);
 
 const ORDER: ViewingStatus[] = ['applied', 'shortlist', 'viewed', 'booked', 'none', 'out'];
 /** Applied and shortlisted first, ruled out last; more good answers first within a group. */

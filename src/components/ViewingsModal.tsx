@@ -6,20 +6,24 @@ import { findingText, FLOOD_LEVEL } from '../lib/flood';
 import { getPhoto, isPhoto, putPhoto } from '../lib/photoStore';
 import { walkMinutes } from '../lib/places';
 import {
-  CHECKS, cleanViewings, compareViewings, countRatings, isStarted, mergeViewings, RATINGS, STATUSES, viewingTime, type Viewing,
+  CHECKS, cleanViewings, compareViewings, countRatings, isStarted, mergeViewings, RATINGS, RED_FLAGS, STATUSES, viewingTime, type Viewing,
 } from '../lib/viewings';
 import type { StreetNetwork } from '../lib/network';
+import type { EverydayPlan } from '../lib/everyday';
+import { NOISE_STYLE, type NoiseProfile } from '../lib/noise';
 import type { Apartment, ApartmentEffortSummary, Destination } from '../types';
 import type { FloodResults } from './FloodPanel';
 import { DayPlanner, type DayTour } from './DayPlanner';
+import { FinalistShowdown } from './FinalistShowdown';
 import { useDialog } from './useDialog';
 import { Photo, RATING_STYLE, type ViewingsState } from './ViewingChecklist';
 
 const HEAD = 'sticky left-0 z-10 w-28 min-w-28 border-r border-slate-800 bg-slate-950 px-3 py-2 text-left align-top font-semibold text-slate-300 md:w-44 md:min-w-44';
 const CELL = 'min-w-40 px-3 py-2 align-top';
 const TOOL = 'flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 text-xs font-medium hover:bg-slate-700 disabled:opacity-60';
+const RED_FLAG_LABEL = Object.fromEntries(RED_FLAGS.map((f) => [f.id, f.label]));
 
-export type ViewingsTab = 'plan' | 'compare';
+export type ViewingsTab = 'plan' | 'compare' | 'finalists';
 
 export const ViewingsModal: React.FC<{
   /** Null while closed */
@@ -31,14 +35,16 @@ export const ViewingsModal: React.FC<{
   onShowDay: (tour: DayTour) => void;
   apartments: Apartment[];
   effortByApartmentId: Record<string, ApartmentEffortSummary>;
+  everydayById?: Record<string, EverydayPlan>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
   floodResults: FloodResults;
+  noiseByApartmentId?: Record<string, NoiseProfile>;
   campusName: string;
   state: ViewingsState;
   onClose: () => void;
   onSelectApartment: (id: string) => void;
   onDownload: (filename: string, content: string, type: string) => void;
-}> = ({ tab, onTab, network, networkFailed, starts, onShowDay, apartments, effortByApartmentId, childcareByApartmentId, floodResults, campusName, state, onClose, onSelectApartment, onDownload }) => {
+}> = ({ tab, onTab, network, networkFailed, starts, onShowDay, apartments, effortByApartmentId, everydayById = {}, childcareByApartmentId, floodResults, noiseByApartmentId = {}, campusName, state, onClose, onSelectApartment, onDownload }) => {
   const sheet = useRef<HTMLDivElement | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
   const backdropDown = useRef(false);
@@ -126,8 +132,8 @@ export const ViewingsModal: React.FC<{
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-4 py-3">
           <h2 id="viewings-modal-title" className="-order-2 min-w-0 flex-1 basis-[70%] md:order-none text-base font-bold md:basis-auto">Viewings</h2>
-          <div role="tablist" aria-label="Viewings sections" className="grid w-full grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 md:w-auto">
-            {([['plan', 'Plan a day'], ['compare', `Side by side (${columns.length})`]] as const).map(([id, label]) => (
+          <div role="tablist" aria-label="Viewings sections" className="grid w-full grid-cols-3 gap-1 rounded-lg bg-slate-950 p-1 md:w-auto">
+            {([['plan', 'Plan a day'], ['compare', `Side by side (${columns.length})`], ['finalists', 'Finalists']] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
@@ -179,6 +185,19 @@ export const ViewingsModal: React.FC<{
             onShow={onShowDay}
             onDownload={onDownload}
           />
+        ) : tab === 'finalists' ? (
+          <FinalistShowdown
+            apartments={apartments}
+            viewings={state.viewings}
+            effortByApartmentId={effortByApartmentId}
+            everydayById={everydayById}
+            childcareByApartmentId={childcareByApartmentId}
+            floodResults={floodResults}
+            noiseByApartmentId={noiseByApartmentId}
+            campusName={campusName}
+            onSelectApartment={onSelectApartment}
+            onClose={onClose}
+          />
         ) : columns.length === 0 ? (
           <p className="p-6 text-sm text-slate-300">
             Nothing here yet. Open an apartment card, then Viewing checklist, and set a status or rate something. It will appear here next to the others.
@@ -211,6 +230,30 @@ export const ViewingsModal: React.FC<{
                 <Row label="Result" columns={columns} cell={({ v }) => {
                   const n = countRatings(v);
                   return n.answered ? `${n.good} good, ${n.ok} OK, ${n.bad} bad` : 'Not rated';
+                }} />
+                <Row label="Red flags" columns={columns} cell={({ v }) =>
+                  v.redFlags.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {v.redFlags.map((f) => (
+                        <span key={f} className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-rose-200">
+                          {RED_FLAG_LABEL[f] ?? f}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">None</span>
+                  )
+                } />
+                <Row label="Night noise" columns={columns} cell={({ apt }) => {
+                  const n = noiseByApartmentId[apt.id];
+                  return n ? (
+                    <>
+                      <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${NOISE_STYLE[n.level].badge}`}>
+                        {NOISE_STYLE[n.level].label}
+                      </span>
+                      <span className="mt-0.5 block text-slate-400">{n.summary}</span>
+                    </>
+                  ) : 'Not known';
                 }} />
                 <Row label="Weekly rent" columns={columns} cell={({ apt }) => {
                   const rent = areaRentFor(apt);

@@ -8,8 +8,10 @@ import {
 } from '../csv';
 import { floodAt, parseFlood } from '../flood';
 import { computeFirstDistanceMaxSlope } from '../gradient';
+import { computeNoiseProfile } from '../noise';
+import { buildNetwork } from '../network';
 import { localSchools, parseSchools, parseZones } from '../schools';
-import { cleanViewings } from '../viewings';
+import { cleanViewings, isStarted } from '../viewings';
 
 const BASE_APT: Apartment = {
   id: 'apt-test',
@@ -228,5 +230,50 @@ describe('code & security review regression tests', () => {
   it('handles cross-year quarter spans cleanly in quarterLabel', () => {
     expect(quarterLabel('2026-11')).toBe('Nov 2026 to Jan 2027');
     expect(quarterLabel('2026-08')).toBe('Aug to Oct 2026');
+  });
+
+  it('classifies Night-Noise & Traffic into calm, moderate, and busy from local arterials and bars', () => {
+    const net = buildNetwork({
+      slopeWindowM: 25,
+      suspectPct: 25,
+      nodes: [
+        [174.76, -36.85, 20],
+        [174.76, -36.849, 20],
+        [174.762, -36.85, 20],
+        [174.762, -36.849, 20],
+      ],
+      ways: [
+        ['Hobson Street', 'primary', 0],
+        ['Quiet Lane', 'residential', 0],
+      ],
+      edges: [
+        [0, 1, 0, 1],
+        [2, 3, 1, 1],
+      ],
+    });
+    const bars = [
+      { lng: 174.7621, lat: -36.8495, category: 'bar' as const },
+      { lng: 174.7622, lat: -36.8494, category: 'bar' as const },
+    ];
+
+    // Right beside primary arterial -> busy
+    expect(computeNoiseProfile({ lng: 174.7601, lat: -36.8495 }, net, []).level).toBe('busy');
+    // Quiet residential street with 0 bars -> calm
+    expect(computeNoiseProfile({ lng: 174.762, lat: -36.8495 }, net, []).level).toBe('calm');
+    // Residential street right beside 2 bars -> busy (nearest <= 45m & count >= 2)
+    expect(computeNoiseProfile({ lng: 174.762, lat: -36.8495 }, net, bars).level).toBe('busy');
+    // 80m from 2 bars (away from arterials) -> moderate
+    expect(computeNoiseProfile({ lng: 174.7629, lat: -36.8495 }, net, bars).level).toBe('moderate');
+  });
+
+  it('sanitizes and deduplicates 1-tap viewing redFlags and marks apartments with redFlags as started', () => {
+    const cleaned = cleanViewings({
+      'apt-1': {
+        status: 'none',
+        redFlags: ['tiny-lift', 'damp-smell', 'tiny-lift', 'not-a-real-flag'],
+      },
+    });
+    expect(cleaned['apt-1']?.redFlags).toEqual(['tiny-lift', 'damp-smell']);
+    expect(isStarted(cleaned['apt-1'])).toBe(true);
   });
 });

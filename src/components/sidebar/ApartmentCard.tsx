@@ -1,9 +1,10 @@
 import React from 'react';
-import { ChevronDown, ExternalLink, Repeat } from 'lucide-react';
+import { ChevronDown, ExternalLink, Repeat, Volume2 } from 'lucide-react';
 import type { Apartment, ApartmentEffortSummary, EffortGrade } from '../../types';
 import type { ChildcareNear } from '../../lib/childcare';
 import type { EverydayPlan } from '../../lib/everyday';
 import type { FloodResult } from '../../lib/flood';
+import { NOISE_STYLE, type NoiseProfile } from '../../lib/noise';
 import { AreaRentLine, AreaRentsLine } from '../AreaRentLine';
 import { ChildcareList } from '../ChildcareList';
 import { FloodLine } from '../FloodLine';
@@ -43,6 +44,7 @@ export interface ApartmentCardProps {
   floodResult: FloodResult | null | undefined;
   floodFailed: boolean;
   floodLoading: boolean;
+  noise: NoiseProfile | undefined;
   childcareCentres: ChildcareNear[] | undefined;
   childcareFailed: boolean;
   onRetryChildcare: () => void;
@@ -69,6 +71,7 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = React.memo(
     floodResult,
     floodFailed,
     floodLoading,
+    noise,
     childcareCentres,
     childcareFailed,
     onRetryChildcare,
@@ -214,6 +217,16 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = React.memo(
                 {apt.guardrailStatus === 'OVER_CAP' ? 'OVER CAP' : apt.guardrailStatus}
               </span>
 
+              {noise && (
+                <span
+                  title={`Night noise & traffic: ${noise.summary}`}
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold ${NOISE_STYLE[noise.level].badge}`}
+                >
+                  <Volume2 className="h-3 w-3" aria-hidden />
+                  {NOISE_STYLE[noise.level].label}
+                </span>
+              )}
+
               {apt.applicationStatus && (
                 <span className="rounded bg-slate-800 px-1.5 py-0.5 font-medium text-slate-200">
                   {apt.applicationStatus}
@@ -292,6 +305,20 @@ export const ApartmentCard: React.FC<ApartmentCardProps> = React.memo(
               loading={floodLoading}
               onOpen={() => onShowFlood(apt.id)}
             />
+
+            {noise && (
+              <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-300">
+                <Volume2 className="mt-px h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                <span>
+                  <span
+                    className={`mr-1.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${NOISE_STYLE[noise.level].badge}`}
+                  >
+                    {NOISE_STYLE[noise.level].label} night noise
+                  </span>
+                  <span className="text-slate-400">{noise.summary}</span>
+                </span>
+              </p>
+            )}
 
             {effort && (
               <p className="mt-2 text-xs text-slate-300">

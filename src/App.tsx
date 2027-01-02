@@ -246,6 +246,7 @@ export function App(): React.ReactElement {
     buildingScoresDone,
     childcareByApartmentId,
     floodResults,
+    noiseByApartmentId,
   } = useApartmentScores({
     mine,
     campusDestination,
@@ -858,6 +859,7 @@ export function App(): React.ReactElement {
           onChildcareRoute={handleChildcareRoute}
           viewings={viewings}
           flood={floodProp}
+          noiseByApartmentId={noiseByApartmentId}
           onShowFlood={handleShowFloodForApartment}
           onOpenViewings={handleOpenViewings}
           everyday={everydayById}
@@ -1174,8 +1176,10 @@ export function App(): React.ReactElement {
             onShowDay={handleShowDay}
             apartments={everything}
             effortByApartmentId={effortByApartmentId}
+            everydayById={everydayById}
             childcareByApartmentId={childcareByApartmentId}
             floodResults={floodResults}
+            noiseByApartmentId={noiseByApartmentId}
             campusName={campusDestination.shortName}
             state={viewings}
             onClose={() => setViewingsTab(null)}
@@ -1192,6 +1196,7 @@ export function App(): React.ReactElement {
             campusPeakByApartmentId={campusPeakByApartmentId}
             childcareByApartmentId={childcareByApartmentId}
             floodResults={floodResults}
+            noiseByApartmentId={noiseByApartmentId}
             everyday={everydayById}
             campusName={campusDestination.shortName}
             destinations={destinations}
@@ -1199,6 +1204,10 @@ export function App(): React.ReactElement {
             publicMode={publicMode}
             onClose={() => setCompareOpen(false)}
             onSelectApartment={handleSelectApartment}
+            onOpenFinalists={() => {
+              setCompareOpen(false);
+              setViewingsTab('finalists');
+            }}
             onExportCsv={handleExportCsv}
             onExportJson={handleExportJson}
           />

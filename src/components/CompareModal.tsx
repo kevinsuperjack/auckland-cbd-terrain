@@ -5,6 +5,7 @@ import {
   Download,
   FileSpreadsheet,
   Printer,
+  Trophy,
   X,
 } from 'lucide-react';
 import type {
@@ -19,6 +20,7 @@ import type { ChildcareNear } from '../lib/childcare';
 import type { EverydayPlan } from '../lib/everyday';
 import { walkMinutes } from '../lib/places';
 import { FLOOD_LEVEL, type FloodLevel } from '../lib/flood';
+import { NOISE_STYLE, type NoiseProfile } from '../lib/noise';
 import type { FloodResults } from './FloodPanel';
 import { useDialog } from './useDialog';
 
@@ -32,6 +34,7 @@ interface CompareModalProps {
   campusPeakByApartmentId: Record<string, number>;
   childcareByApartmentId: Record<string, ChildcareNear[]>;
   floodResults: FloodResults;
+  noiseByApartmentId?: Record<string, NoiseProfile>;
   everyday: Record<string, EverydayPlan>;
   campusName: string;
   destinations: Destination[];
@@ -39,6 +42,7 @@ interface CompareModalProps {
   publicMode: boolean;
   onClose: () => void;
   onSelectApartment: (apartmentId: string) => void;
+  onOpenFinalists?: () => void;
   onExportCsv: () => void;
   onExportJson: () => void;
 }
@@ -54,6 +58,7 @@ type CompareColumn =
   | 'steep6'
   | 'supermarket'
   | 'childcare'
+  | 'noise'
   | 'flood'
   | 'weeklyRent'
   | 'areaRent'
@@ -79,6 +84,7 @@ const COLUMNS: { id: CompareColumn; label: string; isPrivate?: boolean }[] = [
   { id: 'steep6', label: 'Steep >6%' },
   { id: 'supermarket', label: 'Nearest Supermarket' },
   { id: 'childcare', label: 'Nearest Childcare' },
+  { id: 'noise', label: 'Night Noise' },
   { id: 'flood', label: 'Flood Maps' },
   { id: 'weeklyRent', label: 'Weekly NZD' },
   { id: 'areaRent', label: 'Area Median' },
@@ -93,6 +99,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   campusPeakByApartmentId,
   childcareByApartmentId,
   floodResults,
+  noiseByApartmentId = {},
   everyday,
   campusName,
   destinations,
@@ -100,6 +107,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
   publicMode,
   onClose,
   onSelectApartment,
+  onOpenFinalists,
   onExportCsv,
   onExportJson,
 }) => {
@@ -161,6 +169,10 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           return eff?.nearestSupermarketDistanceM;
         case 'childcare':
           return childcareByApartmentId[a.id]?.[0]?.walkM;
+        case 'noise': {
+          const n = noiseByApartmentId[a.id];
+          return n ? NOISE_STYLE[n.level].rank : undefined;
+        }
         case 'flood': {
           const f = floodResults[a.id];
           return f ? FLOOD_RANK[f.level] : undefined;
@@ -182,7 +194,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
       if (va === undefined || vb === undefined) return Number(va === undefined) - Number(vb === undefined);
       return dir * (typeof va === 'string' ? va.localeCompare(String(vb)) : va - Number(vb));
     });
-  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, floodResults, everyday, sortCol, sortAsc]);
+  }, [apartments, effortByApartmentId, campusPeakByApartmentId, childcareByApartmentId, floodResults, noiseByApartmentId, everyday, sortCol, sortAsc]);
 
   if (!open) {
     return null;
@@ -242,6 +254,16 @@ export const CompareModal: React.FC<CompareModalProps> = ({
           </div>
 
           <div className="no-print flex shrink-0 items-center gap-1.5 md:gap-2">
+            {!publicMode && onOpenFinalists && (
+              <button
+                type="button"
+                onClick={onOpenFinalists}
+                className="flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25 md:px-3"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden />
+                <span>Finalists</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onExportCsv}
@@ -315,6 +337,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                 const childcare = childcareByApartmentId[apt.id]?.[0];
                 const day = everyday[apt.id];
                 const areaRent = areaRentFor(apt);
+                const noise = noiseByApartmentId[apt.id];
                 const flood = floodResults[apt.id];
                 const walkMin = effort
                   ? Math.max(1, Math.round(effort.walkToCampusDurationSec / 60))
@@ -402,6 +425,19 @@ export const CompareModal: React.FC<CompareModalProps> = ({
                     <td className="px-3 py-3 text-slate-200">
                       <div>{childcare?.name ?? '—'}</div>
                       <div className="text-xs text-slate-400">{childcare ? `${walkMinutes(childcare.walkM)} min` : ''}</div>
+                    </td>
+
+                    <td className="px-3 py-3">
+                      {noise ? (
+                        <>
+                          <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${NOISE_STYLE[noise.level].badge}`}>
+                            {NOISE_STYLE[noise.level].label}
+                          </span>
+                          <div className="mt-0.5 max-w-[11rem] text-[11px] text-slate-400">{noise.summary}</div>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
 
                     <td className={`px-3 py-3 font-semibold ${flood ? FLOOD_LEVEL[flood.level].style : 'text-slate-400'}`}>

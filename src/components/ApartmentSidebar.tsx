@@ -34,6 +34,7 @@ import type { ViewingsState } from './ViewingChecklist';
 import { CAMPUSES, CAMPUS_GROUPS } from '../lib/campuses';
 import type { ChildcareNear } from '../lib/childcare';
 import type { EverydayPlan } from '../lib/everyday';
+import type { NoiseProfile } from '../lib/noise';
 import { isStarted } from '../lib/viewings';
 import { useIsPhone } from './Sheet';
 import { AddressSearchBox } from './sidebar/AddressSearchBox';
@@ -80,6 +81,7 @@ export interface ApartmentSidebarProps {
   onChildcareRoute: (apartmentId: string, centre: ChildcareNear) => void;
   viewings: ViewingsState;
   flood: { results: FloodResults; failed: boolean; loading?: boolean };
+  noiseByApartmentId?: Record<string, NoiseProfile>;
   onShowFlood: (apartmentId: string) => void;
   onOpenViewings: () => void;
   everyday: Record<string, EverydayPlan>;
@@ -124,6 +126,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = React.memo(
     onChildcareRoute,
     viewings,
     flood,
+    noiseByApartmentId,
     onShowFlood,
     onOpenViewings,
     everyday,
@@ -725,6 +728,7 @@ export const ApartmentSidebar: React.FC<ApartmentSidebarProps> = React.memo(
                   floodResult={flood.results[apt.id]}
                   floodFailed={flood.failed}
                   floodLoading={Boolean(flood.loading)}
+                  noise={noiseByApartmentId?.[apt.id]}
                   childcareCentres={childcare.byApartment[apt.id]}
                   childcareFailed={childcare.failed}
                   onRetryChildcare={childcare.retry}

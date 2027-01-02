@@ -11,6 +11,8 @@ import { BUILDINGS } from '../lib/buildings';
 import { childcareNear, type Childcare, type ChildcareNear } from '../lib/childcare';
 import { floodAt, type FloodData } from '../lib/flood';
 import { computeSupermarketDistances, summarizeApartmentEffort } from '../lib/gradient';
+import { computeNoiseProfile, type NoiseProfile } from '../lib/noise';
+import { loadLocalPlaces, type Place } from '../lib/places';
 import {
   buildNetwork,
   cachedDistancesFrom,
@@ -131,6 +133,7 @@ export function useApartmentScores({
   const [network, setNetwork] = useState<StreetNetwork | null>(null);
   const [networkStatus, setNetworkStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [slopes, setSlopes] = useState<StreetSlopeGeoJSON>(EMPTY_SLOPES);
+  const [bars, setBars] = useState<Place[] | null>(null);
   const [customCampusRoutes, setCustomCampusRoutes] = useState<Record<string, RouteProfile>>({});
 
   const campusControllersRef = useRef<Map<string, AbortController>>(new Map());
@@ -148,6 +151,13 @@ export function useApartmentScores({
       })
       .catch(() => {
         if (!cancelled) setNetworkStatus('failed');
+      });
+    loadLocalPlaces()
+      .then((allPlaces) => {
+        if (!cancelled) setBars(allPlaces.filter((p) => p.category === 'bar'));
+      })
+      .catch(() => {
+        if (!cancelled) setBars([]);
       });
     return () => {
       cancelled = true;
@@ -308,6 +318,23 @@ export function useApartmentScores({
     [mineFlood, buildingFlood.values],
   );
 
+  const mineNoise = useMemo<Record<string, NoiseProfile>>(() => {
+    if (!network || bars === null) return {};
+    return Object.fromEntries(mine.map((a) => [a.id, computeNoiseProfile(a, network, bars)]));
+  }, [mine, network, bars]);
+  const noiseOfBuilding = useCallback(
+    (b: Apartment) => computeNoiseProfile(b, network!, bars!),
+    [network, bars],
+  );
+  const buildingNoise = useBatched(
+    BUILDINGS,
+    buildingsNeeded && network && bars !== null ? noiseOfBuilding : null,
+  );
+  const noiseByApartmentId = useMemo<Record<string, NoiseProfile>>(
+    () => ({ ...mineNoise, ...buildingNoise.values }),
+    [mineNoise, buildingNoise.values],
+  );
+
   return {
     network,
     networkStatus,
@@ -319,5 +346,6 @@ export function useApartmentScores({
     buildingScoresDone: buildingScores.done,
     childcareByApartmentId,
     floodResults,
+    noiseByApartmentId,
   };
 }

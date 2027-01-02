@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Compass,
   Layers,
+  LocateFixed,
   MapPin,
   Mountain,
   Pause,
@@ -23,7 +24,8 @@ import type {
   StreetSlopeGeoJSON,
   WalkDirection,
 } from '../types';
-import { getSlopeColor, SLOPE_BANDS } from '../lib/gradient';
+import { getSlopeColor, haversineDistanceM, SLOPE_BANDS } from '../lib/gradient';
+import { isInAuckland } from '../lib/geocoding';
 import { registerTerrainProtocol } from '../lib/terrainProtocol';
 import type { PlaceResult } from '../lib/places';
 import type { BikeLanes } from '../lib/bikeLanes';
@@ -49,6 +51,7 @@ import {
   type StreetInfo,
 } from './map/mapLayers';
 import { useMapMarkers } from './map/useMapMarkers';
+import { useUserLocation } from './map/useUserLocation';
 import { useWalkAnimation } from './map/useWalkAnimation';
 
 export interface TerrainMap3DProps {
@@ -305,6 +308,27 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
     onHoverPoint,
     onWalkingChange,
   });
+
+  const userGps = useUserLocation(mapRef);
+  const selectedApartment = useMemo(
+    () => apartments.find((a) => a.id === selectedApartmentId) ?? null,
+    [apartments, selectedApartmentId],
+  );
+  const gpsLiveSummary = useMemo(() => {
+    if (!userGps.position || !selectedApartment) return null;
+    const { lng, lat } = userGps.position;
+    if (isInAuckland(lat, lng)) {
+      const walk = measureRoute([lng, lat], [selectedApartment.lng, selectedApartment.lat]);
+      if (walk) {
+        const mins = Math.max(1, Math.round(walk.durationSec / 60));
+        return `You → ${selectedApartment.name}: ${mins} min walk (${Math.round(walk.distanceM)} m, +${Math.round(walk.outboundAscentM)} m climb)`;
+      }
+    }
+    const straightM = haversineDistanceM(lng, lat, selectedApartment.lng, selectedApartment.lat);
+    const distText =
+      straightM < 1000 ? `${Math.round(straightM)} m` : `${(straightM / 1000).toFixed(1)} km`;
+    return `You are ${distText} from ${selectedApartment.name}`;
+  }, [userGps.position, selectedApartment, measureRoute]);
 
   useEffect(() => {
     if (pinDropMode !== 'none') {
@@ -872,6 +896,23 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
             >
               <Ruler className="h-5 w-5" aria-hidden />
             </button>
+            <button
+              type="button"
+              aria-pressed={userGps.active}
+              aria-label={userGps.active ? 'Center on my location' : 'Locate me on map'}
+              onClick={() => {
+                onOpenMapSheet();
+                userGps.toggle();
+              }}
+              className={`flex h-11 w-11 items-center justify-center ${
+                userGps.active ? 'bg-sky-300 text-slate-950' : 'text-sky-300'
+              }`}
+            >
+              <LocateFixed
+                className={`h-5 w-5 ${userGps.locating ? 'animate-pulse' : ''}`}
+                aria-hidden
+              />
+            </button>
           </div>
         )}
         {(!phone || walking) && (
@@ -929,10 +970,24 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
                 {walking ? 'Stop' : 'Walk route'}
               </button>
               {!phone && (
-                <button type="button" onClick={handleResetView} className={TOOL_BUTTON}>
-                  <Compass className="h-4 w-4 text-sky-300" aria-hidden />
-                  Reset
-                </button>
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={userGps.active}
+                    onClick={userGps.toggle}
+                    className={`${TOOL_BUTTON} ${userGps.active ? 'bg-sky-500/25 text-sky-200' : ''}`}
+                  >
+                    <LocateFixed
+                      className={`h-4 w-4 text-sky-300 ${userGps.locating ? 'animate-pulse' : ''}`}
+                      aria-hidden
+                    />
+                    Locate me
+                  </button>
+                  <button type="button" onClick={handleResetView} className={TOOL_BUTTON}>
+                    <Compass className="h-4 w-4 text-sky-300" aria-hidden />
+                    Reset
+                  </button>
+                </>
               )}
             </div>
 
@@ -981,6 +1036,29 @@ export const TerrainMap3D: React.FC<TerrainMap3DProps> = ({
               aria-label="Cancel"
             >
               <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
+        {(userGps.active || userGps.error) && (
+          <div
+            role="status"
+            className="pointer-events-auto flex max-w-sm items-center gap-2 rounded-xl border border-sky-400/50 bg-slate-950/95 px-3 py-1.5 text-xs text-sky-100 shadow-lg"
+          >
+            <LocateFixed className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {userGps.error
+                ? userGps.error
+                : userGps.locating
+                  ? 'Finding your GPS location…'
+                  : gpsLiveSummary ?? 'GPS active on map.'}
+            </span>
+            <button
+              type="button"
+              onClick={userGps.active ? userGps.stop : userGps.clearError}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded hover:bg-slate-800"
+              aria-label="Stop location tracking"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
             </button>
           </div>
         )}

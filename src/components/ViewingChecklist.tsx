@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, ChevronDown, ChevronUp, ClipboardCheck, X } from 'lucide-react';
+import { AlertTriangle, Camera, ChevronDown, ChevronUp, ClipboardCheck, X } from 'lucide-react';
 import { deletePhoto, getPhoto, putPhoto, shrinkPhoto } from '../lib/photoStore';
 import {
-  CHECKS, countRatings, EMPTY_VIEWING, RATINGS, readViewings, STATUSES, VIEWINGS_KEY, viewingTime, writeViewings,
-  type Rating, type Viewing, type Viewings, type ViewingStatus,
+  CHECKS, countRatings, EMPTY_VIEWING, RATINGS, readViewings, RED_FLAGS, STATUSES, VIEWINGS_KEY, viewingTime, writeViewings,
+  type Rating, type RedFlagId, type Viewing, type Viewings, type ViewingStatus,
 } from '../lib/viewings';
 
 export function useViewings() {
@@ -69,9 +69,23 @@ export const ViewingChecklist: React.FC<{ apartment: { id: string; name: string 
   const { answered } = countRatings(v);
   const Chevron = open ? ChevronUp : ChevronDown;
   const status = STATUSES.find((s) => s.id === v.status)!;
-  const summary = [status.label, v.status === 'booked' && viewingTime(v.viewingAt), answered > 0 && `${answered} of ${CHECKS.length} checked`]
+  const summary = [
+    status.label,
+    v.status === 'booked' && viewingTime(v.viewingAt),
+    v.redFlags.length > 0 && `${v.redFlags.length} red flag${v.redFlags.length === 1 ? '' : 's'}`,
+    answered > 0 && `${answered} of ${CHECKS.length} checked`,
+  ]
     .filter(Boolean)
     .join(', ');
+
+  const toggleFlag = (flagId: RedFlagId) => {
+    state.change(apartment.id, (now) => {
+      const has = now.redFlags.includes(flagId);
+      return {
+        redFlags: has ? now.redFlags.filter((f) => f !== flagId) : [...now.redFlags, flagId],
+      };
+    });
+  };
 
   const addPhotos = async (files: File[]) => {
     setPhotoError('');
@@ -121,6 +135,33 @@ export const ViewingChecklist: React.FC<{ apartment: { id: string; name: string 
               Viewing time
               <input type="datetime-local" value={v.viewingAt} onChange={(e) => set({ viewingAt: e.target.value })} className={`${FIELD} mt-0.5 [color-scheme:dark]`} />
             </label>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-slate-200">
+              <AlertTriangle className="h-3.5 w-3.5 text-rose-300" aria-hidden />
+              Quick red flags (1-tap during viewing)
+            </div>
+            <div role="group" aria-label="Stroller and family red flags" className="flex flex-wrap gap-1.5">
+              {RED_FLAGS.map((flag) => {
+                const on = v.redFlags.includes(flag.id);
+                return (
+                  <button
+                    key={flag.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleFlag(flag.id)}
+                    className={`min-h-8 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                      on
+                        ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {on ? `✕ ${flag.label}` : flag.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <ul className="space-y-2">

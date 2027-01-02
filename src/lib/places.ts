@@ -53,6 +53,23 @@ export function parsePlaces(data: { places: PlaceRow[] }): Place[] {
   }));
 }
 
+let rawPlacesPromise: Promise<Place[]> | null = null;
+
+/** Shared deduplicated loader for local bundled places.json (used by Places search and Night-Noise scoring). */
+export function loadLocalPlaces(): Promise<Place[]> {
+  rawPlacesPromise ??= fetch('./data/places.json')
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((data) => parsePlaces(data))
+    .catch((err) => {
+      rawPlacesPromise = null;
+      throw err;
+    });
+  return rawPlacesPromise;
+}
+
 const plain = (t: string) =>
   t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 

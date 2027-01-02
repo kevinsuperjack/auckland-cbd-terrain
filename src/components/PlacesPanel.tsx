@@ -6,7 +6,7 @@ import type { StreetNetwork } from '../lib/network';
 import { snapAddress } from '../lib/network';
 import {
   filterPlaces,
-  parsePlaces,
+  loadLocalPlaces,
   PLACE_CATEGORIES,
   walkMinutes,
   withWalkDistances,
@@ -32,20 +32,18 @@ export function usePlaces(
 
   useEffect(() => {
     if (!active || places) return;
-    const controller = new AbortController();
+    let cancelled = false;
     setFailed(false);
-    const request = fetch('./data/places.json', { signal: controller.signal }).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    });
-    Promise.all([request, loadChildcare()])
-      .then(([data, childcare]) => {
-        if (!controller.signal.aborted) setPlaces([...parsePlaces(data), ...childcare.map(childcareAsPlace)]);
+    Promise.all([loadLocalPlaces(), loadChildcare()])
+      .then(([localPlaces, childcare]) => {
+        if (!cancelled) setPlaces([...localPlaces, ...childcare.map(childcareAsPlace)]);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!cancelled) setFailed(true);
       });
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [active, places, attempt]);
 
   const measured = useMemo<PlaceResult[]>(() => {
